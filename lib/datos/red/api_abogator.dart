@@ -128,9 +128,9 @@ class ApiAbogator {
         final res = await _dio.patch<Map<String, dynamic>>(
           '/me',
           data: <String, dynamic>{
-            if (nombre != null) 'nombre': nombre,
-            if (perfil != null) 'perfil': perfil,
-            if (zonaHoraria != null) 'zona_horaria': zonaHoraria,
+            'nombre': ?nombre,
+            'perfil': ?perfil,
+            'zona_horaria': ?zonaHoraria,
           },
         );
         return UsuarioApiDto.fromJson(res.data!);
@@ -266,7 +266,7 @@ class ApiAbogator {
   Future<PaqueteSprintDto> iniciarSprint(int sprintId, {String? id}) => _cliente.ejecutar(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/sprints/$sprintId/intentos',
-      data: <String, dynamic>{if (id != null) 'id': id},
+      data: <String, dynamic>{'id': ?id},
     );
     return PaqueteSprintDto.fromJson(res.data!);
   });
@@ -301,10 +301,7 @@ class ApiAbogator {
   }) => _cliente.ejecutar(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/intentos/$intentoId/comodines',
-      data: <String, dynamic>{
-        'comodin': comodin,
-        if (tarjetaOrden != null) 'tarjeta_orden': tarjetaOrden,
-      },
+      data: <String, dynamic>{'comodin': comodin, 'tarjeta_orden': ?tarjetaOrden},
     );
     return UsarComodinDto.fromJson(res.data!);
   });
@@ -317,7 +314,7 @@ class ApiAbogator {
   Future<IniciarExamenDto> iniciarExamen(int sprintId, {String? id}) => _cliente.ejecutar(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/examenes/$sprintId/intentos',
-      data: <String, dynamic>{if (id != null) 'id': id},
+      data: <String, dynamic>{'id': ?id},
     );
     return IniciarExamenDto.fromJson(res.data!);
   });
@@ -411,7 +408,7 @@ class ApiAbogator {
   }) => _cliente.ejecutar(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/apelaciones/$apelacionId/juicios',
-      data: <String, dynamic>{if (id != null) 'id': id, 'veredicto': veredicto},
+      data: <String, dynamic>{'id': ?id, 'veredicto': veredicto},
     );
     return JuicioRespuestaDto.fromJson(res.data!);
   });
@@ -430,10 +427,10 @@ class ApiAbogator {
     final res = await _dio.get<List<dynamic>>(
       '/admin/tarjetas',
       queryParameters: <String, dynamic>{
-        if (sprintId != null) 'sprint_id': sprintId,
-        if (tipo != null) 'tipo': tipo,
-        if (activa != null) 'activa': activa,
-        if (version != null) 'version': version,
+        'sprint_id': ?sprintId,
+        'tipo': ?tipo,
+        'activa': ?activa,
+        'version': ?version,
       },
     );
     return [
@@ -498,10 +495,7 @@ class ApiAbogator {
       _cliente.ejecutar(() async {
         final res = await _dio.put<Map<String, dynamic>>(
           '/admin/comodines/$clave',
-          data: <String, dynamic>{
-            if (precio != null) 'precio': precio,
-            if (activo != null) 'activo': activo,
-          },
+          data: <String, dynamic>{'precio': ?precio, 'activo': ?activo},
         );
         return ComodinAdminDto.fromJson(res.data!);
       });
