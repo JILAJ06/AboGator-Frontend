@@ -45,14 +45,11 @@ class _EstadoIntentoExamenActivo {
 /// autoritativos del servidor (Sección 5.5 de `GUIA_INTEGRACION_FRONTEND.md`).
 class RepositorioExamenHttp implements RepositorioExamen {
   RepositorioExamenHttp({
-    required ApiAbogator api,
-    required RepositorioProgresoHttp progreso,
-    required bool Function() enLinea,
-    DateTime Function()? ahora,
-  }) : _api = api,
-       _progreso = progreso,
-       _enLinea = enLinea,
-       _ahora = ahora;
+    required this._api,
+    required this._progreso,
+    required this._enLinea,
+    this._ahora,
+  });
 
   final ApiAbogator _api;
   final RepositorioProgresoHttp _progreso;

@@ -8,7 +8,7 @@ import 'mapeadores_api.dart';
 /// El servidor es la única fuente de verdad de vidas y regeneración lazy
 /// (`proxima_vida_en`).
 class RepositorioVidasHttp implements RepositorioVidas {
-  RepositorioVidasHttp(this._api, {DateTime Function()? ahora}) : _ahora = ahora;
+  RepositorioVidasHttp(this._api, {this._ahora});
 
   final ApiAbogator _api;
   final DateTime Function()? _ahora;

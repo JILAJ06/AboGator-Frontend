@@ -23,12 +23,10 @@ import 'mapeadores_api.dart';
 ///    y abandono (`POST /v1/intentos/{id}/abandonar`).
 class RepositorioTarjetasHttp implements RepositorioTarjetas {
   RepositorioTarjetasHttp({
-    required ApiAbogator api,
-    required AlmacenPaquetesOffline almacenPaquetes,
-    required bool Function() enLinea,
-  }) : _api = api,
-       _almacenPaquetes = almacenPaquetes,
-       _enLinea = enLinea;
+    required this._api,
+    required this._almacenPaquetes,
+    required this._enLinea,
+  });
 
   final ApiAbogator _api;
   final AlmacenPaquetesOffline _almacenPaquetes;

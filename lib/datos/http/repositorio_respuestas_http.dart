@@ -14,11 +14,10 @@ import '../repositorios/repositorio_respuestas.dart';
 /// - Purga el paquete offline de cualquier intento que haya cerrado en el lote.
 class RepositorioRespuestasHttp implements RepositorioRespuestas {
   RepositorioRespuestasHttp({
-    required ApiAbogator api,
-    required AlmacenPaquetesOffline almacenPaquetes,
+    required this._api,
+    required this._almacenPaquetes,
     this.onSincronizado,
-  }) : _api = api,
-       _almacenPaquetes = almacenPaquetes;
+  });
 
   static const int tamanoMaximoLote = 50;
 

@@ -10,13 +10,7 @@ import 'mapeadores_api.dart';
 /// manteniendo respaldo local inmediato en SQLite para arrancar sin parpadeo
 /// y funcionar offline.
 class RepositorioAjustesHttp implements RepositorioAjustes {
-  RepositorioAjustesHttp({
-    required RepositorioAjustes local,
-    required ApiAbogator api,
-    required bool Function() tieneSesion,
-  }) : _local = local,
-       _api = api,
-       _tieneSesion = tieneSesion;
+  RepositorioAjustesHttp({required this._local, required this._api, required this._tieneSesion});
 
   final RepositorioAjustes _local;
   final ApiAbogator _api;

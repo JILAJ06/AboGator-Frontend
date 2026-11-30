@@ -13,12 +13,7 @@ import '../acceso/sesion.dart';
 /// Reglas del flujo de bienvenida (Splash → Onboarding → Inicio de sesión o Inicio).
 /// Las pantallas solo piden el destino y navegan.
 class FlujoBienvenida {
-  const FlujoBienvenida(
-    this._onboarding, {
-    RepositorioAutenticacion? autenticacion,
-    void Function(Usuario usuario)? alRestaurarSesion,
-  }) : _autenticacion = autenticacion,
-       _alRestaurarSesion = alRestaurarSesion;
+  const FlujoBienvenida(this._onboarding, {this._autenticacion, this._alRestaurarSesion});
 
   /// Tiempo que se muestra el Splash antes de avanzar.
   static const Duration duracionSplash = Duration(seconds: 2);

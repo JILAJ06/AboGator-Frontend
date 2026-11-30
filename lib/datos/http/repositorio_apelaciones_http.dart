@@ -14,13 +14,7 @@ import 'repositorio_tarjetas_http.dart';
 /// - `GET /v1/apelaciones/{id}` (solo apelaciones vencidas)
 /// - `POST /v1/apelaciones/{id}/juicios` (idempotente con UUID v4)
 class RepositorioApelacionesHttp implements RepositorioApelaciones {
-  RepositorioApelacionesHttp({
-    required ApiAbogator api,
-    RepositorioTarjetasHttp? tarjetasCache,
-    DateTime Function()? ahora,
-  }) : _api = api,
-       _tarjetasCache = tarjetasCache,
-       _ahora = ahora;
+  RepositorioApelacionesHttp({required this._api, this._tarjetasCache, this._ahora});
 
   final ApiAbogator _api;
   final RepositorioTarjetasHttp? _tarjetasCache;

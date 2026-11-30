@@ -66,9 +66,7 @@ class AlmacenTokensSeguro implements AlmacenTokens {
 
 /// Implementación en memoria (para pruebas y entornos sin Keychain/Keystore).
 class AlmacenTokensEnMemoria implements AlmacenTokens {
-  AlmacenTokensEnMemoria({String? accessToken, String? refreshToken})
-    : _accessToken = accessToken,
-      _refreshToken = refreshToken;
+  AlmacenTokensEnMemoria({this._accessToken, this._refreshToken});
 
   String? _accessToken;
   String? _refreshToken;

@@ -22,18 +22,13 @@ abstract interface class ServicioPush {
 /// Nunca imprime ni registra el token FCM en logs.
 class ServicioPushFirebase implements ServicioPush {
   ServicioPushFirebase({
-    required ApiAbogator api,
-    Future<bool> Function()? inicializarFirebase,
-    Future<AuthorizationStatus> Function()? pedirPermiso,
-    Future<String?> Function()? obtenerToken,
-    Stream<String> Function()? flujoRotacionToken,
-    String Function()? plataforma,
-  }) : _api = api,
-       _inicializarFirebase = inicializarFirebase,
-       _pedirPermiso = pedirPermiso,
-       _obtenerToken = obtenerToken,
-       _flujoRotacionToken = flujoRotacionToken,
-       _plataforma = plataforma;
+    required this._api,
+    this._inicializarFirebase,
+    this._pedirPermiso,
+    this._obtenerToken,
+    this._flujoRotacionToken,
+    this._plataforma,
+  });
 
   final ApiAbogator _api;
   final Future<bool> Function()? _inicializarFirebase;

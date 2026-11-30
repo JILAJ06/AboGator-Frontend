@@ -15,14 +15,11 @@ import 'mapeadores_api.dart';
 /// Implementación HTTP de [RepositorioAutenticacion] contra `/v1/auth/*` y `/v1/me`.
 class RepositorioAutenticacionHttp implements RepositorioAutenticacion {
   RepositorioAutenticacionHttp({
-    required ApiAbogator api,
-    required AlmacenTokens almacenTokens,
-    required ConfiguracionApi configuracion,
-    AlmacenPaquetesOffline? almacenPaquetes,
-  }) : _api = api,
-       _almacenTokens = almacenTokens,
-       _configuracion = configuracion,
-       _almacenPaquetes = almacenPaquetes;
+    required this._api,
+    required this._almacenTokens,
+    required this._configuracion,
+    this._almacenPaquetes,
+  });
 
   final ApiAbogator _api;
   final AlmacenTokens _almacenTokens;
