@@ -49,3 +49,7 @@ app.*.map.json
 
 # Originales y láminas exportadas de Figma (las copias que usa la app están en assets/imagenes/)
 /Imegenes/
+
+# Configuración de Firebase: no se versiona
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
