@@ -92,9 +92,7 @@ class RepositorioApelacionesHttp implements RepositorioApelaciones {
     final ganada = resp.resultado == 'correcto';
     final dominada = resp.estado == 'ganada';
     final ahora = (_ahora?.call() ?? DateTime.now()).toUtc();
-    final diasParaVolver = resp.proximaRevision == null
-        ? null
-        : resp.proximaRevision!.difference(ahora).inDays.clamp(1, 30);
+    final diasParaVolver = resp.proximaRevision?.difference(ahora).inDays.clamp(1, 30);
 
     return (
       resultado: ResultadoApelacion(
