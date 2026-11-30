@@ -74,27 +74,30 @@ void main() {
   };
 
   group('AES-256-GCM offline en sprints', () {
-    test('descifra resolucion_cifrada con formato nonce(12) || ciphertext || tag(16) y AAD', () async {
-      final cifrada = await cifrarComoBackend(
-        clave32: clave32,
-        intentoId: intentoId,
-        tarjetaId: tarjetaId,
-        resolucion: resolucionEjemplo,
-      );
+    test(
+      'descifra resolucion_cifrada con formato nonce(12) || ciphertext || tag(16) y AAD',
+      () async {
+        final cifrada = await cifrarComoBackend(
+          clave32: clave32,
+          intentoId: intentoId,
+          tarjetaId: tarjetaId,
+          resolucion: resolucionEjemplo,
+        );
 
-      final descifrada = await descifrarResolucionOffline(
-        claveIntentoB64: claveB64,
-        intentoId: intentoId,
-        tarjetaId: tarjetaId,
-        resolucionCifradaB64: cifrada,
-      );
+        final descifrada = await descifrarResolucionOffline(
+          claveIntentoB64: claveB64,
+          intentoId: intentoId,
+          tarjetaId: tarjetaId,
+          resolucionCifradaB64: cifrada,
+        );
 
-      expect(descifrada.explicacion, 'Viola el consentimiento informado según LFPDPPP.');
-      expect(descifrada.lineasInfractoras, [2]);
-      expect(descifrada.opcionCorrectaMicroPregunta, 1);
-      expect(descifrada.veredictos['ilegal']?.resultado, 'correcto');
-      expect(descifrada.veredictos['ilegal']?.dRiesgo, -20);
-    });
+        expect(descifrada.explicacion, 'Viola el consentimiento informado según LFPDPPP.');
+        expect(descifrada.lineasInfractoras, [2]);
+        expect(descifrada.opcionCorrectaMicroPregunta, 1);
+        expect(descifrada.veredictos['ilegal']?.resultado, 'correcto');
+        expect(descifrada.veredictos['ilegal']?.dRiesgo, -20);
+      },
+    );
 
     test('falla autenticación GCM si cambia el AAD (intentoId o tarjetaId)', () async {
       final cifrada = await cifrarComoBackend(

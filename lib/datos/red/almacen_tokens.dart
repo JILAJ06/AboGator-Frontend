@@ -60,10 +60,7 @@ class AlmacenTokensSeguro implements AlmacenTokens {
   @override
   Future<void> limpiar() async {
     _accessEnMemoria = null;
-    await Future.wait([
-      _storage.delete(key: _claveAccess),
-      _storage.delete(key: _claveRefresh),
-    ]);
+    await Future.wait([_storage.delete(key: _claveAccess), _storage.delete(key: _claveRefresh)]);
   }
 }
 

@@ -87,8 +87,9 @@ class ServicioPushFirebase implements ServicioPush {
     }
 
     await _subToken?.cancel();
-    final streamRotacion =
-        _flujoRotacionToken != null ? _flujoRotacionToken() : FirebaseMessaging.instance.onTokenRefresh;
+    final streamRotacion = _flujoRotacionToken != null
+        ? _flujoRotacionToken()
+        : FirebaseMessaging.instance.onTokenRefresh;
     _subToken = streamRotacion.listen((nuevoToken) {
       if (nuevoToken.isNotEmpty) {
         unawaited(_registrarTokenSeguro(nuevoToken));

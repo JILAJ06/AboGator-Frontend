@@ -79,10 +79,7 @@ class RepositorioAutenticacionHttp implements RepositorioAutenticacion {
             documento: 'aviso_privacidad',
             version: _configuracion.versionAvisoPrivacidad,
           ),
-          ConsentimientoInputDto(
-            documento: 'terminos',
-            version: _configuracion.versionTerminos,
-          ),
+          ConsentimientoInputDto(documento: 'terminos', version: _configuracion.versionTerminos),
         ],
       );
       await _almacenTokens.guardarTokens(
@@ -172,11 +169,11 @@ class RepositorioAutenticacionHttp implements RepositorioAutenticacion {
   String _mensajeErrorAuth(ExcepcionApi e) => switch (e.codigo) {
     CodigoErrorApi.credencialesInvalidas => 'Correo o contraseña incorrectos.',
     CodigoErrorApi.emailEnUso => 'Este correo ya está registrado.',
-    CodigoErrorApi.demasiadasPeticiones => e.retryAfterSegundos != null
-        ? 'Demasiados intentos. Espera ${e.retryAfterSegundos} segundos.'
-        : 'Demasiados intentos. Intenta más tarde.',
-    CodigoErrorApi.validacion when e.camposValidacion.isNotEmpty =>
-      e.camposValidacion.first.error,
+    CodigoErrorApi.demasiadasPeticiones =>
+      e.retryAfterSegundos != null
+          ? 'Demasiados intentos. Espera ${e.retryAfterSegundos} segundos.'
+          : 'Demasiados intentos. Intenta más tarde.',
+    CodigoErrorApi.validacion when e.camposValidacion.isNotEmpty => e.camposValidacion.first.error,
     _ => e.mensaje,
   };
 }

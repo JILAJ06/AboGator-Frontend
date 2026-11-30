@@ -457,10 +457,7 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
         comodines: MapeadoresApi.comodinesDesdeInventario(res.inventario),
         amparoActivo: res.amparoActivo,
         abogadoUsado: {...state.abogadoUsado, tarjeta.id},
-        notasAbogadoRemotas: {
-          ...state.notasAbogadoRemotas,
-          if (nota.isNotEmpty) tarjeta.id: nota,
-        },
+        notasAbogadoRemotas: {...state.notasAbogadoRemotas, if (nota.isNotEmpty) tarjeta.id: nota},
       );
       return true;
     } on Object {
@@ -478,10 +475,7 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
     final intentoId = repoTarjetas.intentoActivoDe(sprintId);
     if (intentoId == null) return false;
     try {
-      final res = await repoTarjetas.usarComodin(
-        intentoId: intentoId,
-        comodin: Comodin.amparo,
-      );
+      final res = await repoTarjetas.usarComodin(intentoId: intentoId, comodin: Comodin.amparo);
       if (!ref.mounted) return false;
       state = state.copiar(
         comodines: MapeadoresApi.comodinesDesdeInventario(res.inventario),

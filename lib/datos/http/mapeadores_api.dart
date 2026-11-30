@@ -138,10 +138,7 @@ abstract final class MapeadoresApi {
   static Veredicto veredictoDesdeApi(String valor) =>
       Veredicto.values.where((v) => v.name == valor).firstOrNull ?? Veredicto.ilegal;
 
-  static Tarjeta tarjetaDesdePaquete(
-    PaqueteTarjetaDto dto,
-    ResolucionDescifradaDto resolucion,
-  ) {
+  static Tarjeta tarjetaDesdePaquete(PaqueteTarjetaDto dto, ResolucionDescifradaDto resolucion) {
     final tipo = tipoTarjetaDesdeApi(dto.tipo);
     Veredicto respuestaCorrecta = Veredicto.ilegal;
     var impactoAcierto = const ImpactoTarjeta();

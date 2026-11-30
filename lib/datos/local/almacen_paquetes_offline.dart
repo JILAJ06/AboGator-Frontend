@@ -50,9 +50,7 @@ class PaqueteSprintLocal {
       claveIntento: fila['clave_intento']! as String,
       vidas: (fila['vidas']! as num).toInt(),
       indicadores: IndicadoresApiDto.fromJson(indMap),
-      tarjetas: [
-        for (final t in tarList) PaqueteTarjetaDto.fromJson(t as Map<String, dynamic>),
-      ],
+      tarjetas: [for (final t in tarList) PaqueteTarjetaDto.fromJson(t as Map<String, dynamic>)],
       iniciadoEn: DateTime.parse(fila['iniciado_en']! as String).toUtc(),
     );
   }
@@ -97,12 +95,7 @@ class AlmacenPaquetesSqlite implements AlmacenPaquetesOffline {
   @override
   Future<PaqueteSprintLocal?> obtenerPorIntento(String intentoId) async {
     final db = await _base.base;
-    final filas = await db.query(
-      _tabla,
-      where: 'intento_id = ?',
-      whereArgs: [intentoId],
-      limit: 1,
-    );
+    final filas = await db.query(_tabla, where: 'intento_id = ?', whereArgs: [intentoId], limit: 1);
     if (filas.isEmpty) return null;
     return PaqueteSprintLocal.deFila(filas.first);
   }

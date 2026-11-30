@@ -119,10 +119,7 @@ class RepositorioApelacionesHttp implements RepositorioApelaciones {
   }
 
   @override
-  Future<ResultadoApelacion> resolverApelacion(
-    String apelacionId, {
-    required bool ganada,
-  }) async {
+  Future<ResultadoApelacion> resolverApelacion(String apelacionId, {required bool ganada}) async {
     // Respaldo de compatibilidad si algún flujo llama la firma heredada;
     // el flujo principal usa [enviarJuicio] con el veredicto elegido.
     final veredicto = ganada ? Veredicto.ilegal : Veredicto.legal;

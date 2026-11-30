@@ -102,20 +102,15 @@ class ApiAbogator {
   });
 
   /// 7. `POST /v1/auth/restablecer`
-  Future<MensajeDto> restablecer({
-    required String token,
-    required String nuevaContrasena,
-  }) => _cliente.ejecutar(() async {
-    final res = await _dio.post<Map<String, dynamic>>(
-      '/auth/restablecer',
-      data: <String, dynamic>{
-        'token': token,
-        'nueva_contrasena': nuevaContrasena,
-      },
-      options: _publica,
-    );
-    return MensajeDto.fromJson(res.data!);
-  });
+  Future<MensajeDto> restablecer({required String token, required String nuevaContrasena}) =>
+      _cliente.ejecutar(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/auth/restablecer',
+          data: <String, dynamic>{'token': token, 'nueva_contrasena': nuevaContrasena},
+          options: _publica,
+        );
+        return MensajeDto.fromJson(res.data!);
+      });
 
   // -------------------------------------------------------------------------
   // 6.3 Cuenta, Perfil, Economía y Reto Diario `/v1/me` y `/v1/retos` (14)
@@ -128,21 +123,18 @@ class ApiAbogator {
   });
 
   /// 9. `PATCH /v1/me`
-  Future<UsuarioApiDto> actualizarMe({
-    String? nombre,
-    String? perfil,
-    String? zonaHoraria,
-  }) => _cliente.ejecutar(() async {
-    final res = await _dio.patch<Map<String, dynamic>>(
-      '/me',
-      data: <String, dynamic>{
-        if (nombre != null) 'nombre': nombre,
-        if (perfil != null) 'perfil': perfil,
-        if (zonaHoraria != null) 'zona_horaria': zonaHoraria,
-      },
-    );
-    return UsuarioApiDto.fromJson(res.data!);
-  });
+  Future<UsuarioApiDto> actualizarMe({String? nombre, String? perfil, String? zonaHoraria}) =>
+      _cliente.ejecutar(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/me',
+          data: <String, dynamic>{
+            if (nombre != null) 'nombre': nombre,
+            if (perfil != null) 'perfil': perfil,
+            if (zonaHoraria != null) 'zona_horaria': zonaHoraria,
+          },
+        );
+        return UsuarioApiDto.fromJson(res.data!);
+      });
 
   /// 10. `DELETE /v1/me`
   Future<void> eliminarMe() => _cliente.ejecutar(() async {
@@ -196,19 +188,17 @@ class ApiAbogator {
   });
 
   /// 16. `GET /v1/me/movimientos`
-  Future<MovimientosPaginadosDto> obtenerMovimientos({
-    int pagina = 1,
-    int porPagina = 20,
-  }) => _cliente.ejecutar(() async {
-    final res = await _dio.get<Map<String, dynamic>>(
-      '/me/movimientos',
-      queryParameters: <String, dynamic>{
-        'pagina': pagina,
-        'por_pagina': porPagina.clamp(1, 100),
-      },
-    );
-    return MovimientosPaginadosDto.fromJson(res.data!);
-  });
+  Future<MovimientosPaginadosDto> obtenerMovimientos({int pagina = 1, int porPagina = 20}) =>
+      _cliente.ejecutar(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/me/movimientos',
+          queryParameters: <String, dynamic>{
+            'pagina': pagina,
+            'por_pagina': porPagina.clamp(1, 100),
+          },
+        );
+        return MovimientosPaginadosDto.fromJson(res.data!);
+      });
 
   /// 17. `GET /v1/me/perfil`
   Future<PerfilApiDto> obtenerPerfil() => _cliente.ejecutar(() async {
@@ -282,16 +272,14 @@ class ApiAbogator {
   });
 
   /// 25. `POST /v1/intentos/{id}/respuestas`
-  Future<RespuestaEnvioDto> enviarRespuesta(
-    String intentoId,
-    EnviarRespuestaInputDto entrada,
-  ) => _cliente.ejecutar(() async {
-    final res = await _dio.post<Map<String, dynamic>>(
-      '/intentos/$intentoId/respuestas',
-      data: entrada.toJson(),
-    );
-    return RespuestaEnvioDto.fromJson(res.data!);
-  });
+  Future<RespuestaEnvioDto> enviarRespuesta(String intentoId, EnviarRespuestaInputDto entrada) =>
+      _cliente.ejecutar(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/intentos/$intentoId/respuestas',
+          data: entrada.toJson(),
+        );
+        return RespuestaEnvioDto.fromJson(res.data!);
+      });
 
   /// 26. `GET /v1/intentos/{id}`
   Future<EstadoIntentoDto> obtenerEstadoIntento(String intentoId) => _cliente.ejecutar(() async {
@@ -326,14 +314,13 @@ class ApiAbogator {
   // -------------------------------------------------------------------------
 
   /// 29. `POST /v1/examenes/{sprint_id}/intentos`
-  Future<IniciarExamenDto> iniciarExamen(int sprintId, {String? id}) =>
-      _cliente.ejecutar(() async {
-        final res = await _dio.post<Map<String, dynamic>>(
-          '/examenes/$sprintId/intentos',
-          data: <String, dynamic>{if (id != null) 'id': id},
-        );
-        return IniciarExamenDto.fromJson(res.data!);
-      });
+  Future<IniciarExamenDto> iniciarExamen(int sprintId, {String? id}) => _cliente.ejecutar(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/examenes/$sprintId/intentos',
+      data: <String, dynamic>{if (id != null) 'id': id},
+    );
+    return IniciarExamenDto.fromJson(res.data!);
+  });
 
   /// 30. `POST /v1/intentos/{id}/contraargumento`
   Future<ContraargumentoRespuestaDto> enviarContraargumento(
@@ -343,10 +330,7 @@ class ApiAbogator {
   }) => _cliente.ejecutar(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/intentos/$intentoId/contraargumento',
-      data: <String, dynamic>{
-        'respuesta_id': respuestaId,
-        'fundamento_id': fundamentoId,
-      },
+      data: <String, dynamic>{'respuesta_id': respuestaId, 'fundamento_id': fundamentoId},
     );
     return ContraargumentoRespuestaDto.fromJson(res.data!);
   });
@@ -397,10 +381,7 @@ class ApiAbogator {
       _cliente.ejecutar(() async {
         final res = await _dio.post<Map<String, dynamic>>(
           '/tienda/compras',
-          data: <String, dynamic>{
-            'comodin': comodin,
-            'cantidad': cantidad.clamp(1, 10),
-          },
+          data: <String, dynamic>{'comodin': comodin, 'cantidad': cantidad.clamp(1, 10)},
         );
         return CompraApiDto.fromJson(res.data!);
       });
@@ -430,10 +411,7 @@ class ApiAbogator {
   }) => _cliente.ejecutar(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       '/apelaciones/$apelacionId/juicios',
-      data: <String, dynamic>{
-        if (id != null) 'id': id,
-        'veredicto': veredicto,
-      },
+      data: <String, dynamic>{if (id != null) 'id': id, 'veredicto': veredicto},
     );
     return JuicioRespuestaDto.fromJson(res.data!);
   });
@@ -516,20 +494,17 @@ class ApiAbogator {
   });
 
   /// 45. `PUT /v1/admin/comodines/{id}`
-  Future<ComodinAdminDto> adminActualizarComodin(
-    String clave, {
-    int? precio,
-    bool? activo,
-  }) => _cliente.ejecutar(() async {
-    final res = await _dio.put<Map<String, dynamic>>(
-      '/admin/comodines/$clave',
-      data: <String, dynamic>{
-        if (precio != null) 'precio': precio,
-        if (activo != null) 'activo': activo,
-      },
-    );
-    return ComodinAdminDto.fromJson(res.data!);
-  });
+  Future<ComodinAdminDto> adminActualizarComodin(String clave, {int? precio, bool? activo}) =>
+      _cliente.ejecutar(() async {
+        final res = await _dio.put<Map<String, dynamic>>(
+          '/admin/comodines/$clave',
+          data: <String, dynamic>{
+            if (precio != null) 'precio': precio,
+            if (activo != null) 'activo': activo,
+          },
+        );
+        return ComodinAdminDto.fromJson(res.data!);
+      });
 
   /// 46. `GET /v1/admin/metricas`
   Future<MetricasAdminDto> adminObtenerMetricas() => _cliente.ejecutar(() async {
