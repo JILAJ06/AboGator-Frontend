@@ -29,6 +29,7 @@ Una rama por tarea, desde `develop`. El orden va de lo que todo necesita a lo qu
 | T-13 | `13-accesibilidad-y-pulido` | Revisión WCAG 2.1 AA, lector de pantalla, texto dinámico, reducir animaciones |
 | T-13b | `13b-pantallas-cuenta-y-legal` | Recuperar contraseña (5 pantallas), Aviso de Privacidad, Términos de uso y Notificaciones de racha con selector de hora; móvil y tablet, solo mocks |
 | T-15 | `15-componentes-globales` | Optimización con componentes globales (menos vistas y duplicación). **Hecha** en los lotes T-15a a T-15g (ver `09-duplicacion.md`): `lib/` −326 líneas netas y 3324 pruebas sin cambios de comportamiento; `test/` −385 con los ayudantes comunes de la T-15d. Va antes de T-14 |
-| T-14 | `14-integracion-api` | (después de T-15) Cuando el backend esté listo: reemplazar mocks por llamadas HTTP (contrato lo define el equipo de backend) |
+| T-14 | `14-integracion-api` | **Hecha con reservas** (commit `f1d4a69`, directo en `develop`): conexión escrita con la API `/v1` (capa de red, repositorios HTTP, descifrado offline, push y enlaces profundos); falta la prueba de extremo a extremo con el backend |
+| T-14b | `fix/14-formato-y-ci` | Corrección de la T-14: formato, análisis y pruebas en verde para el CI, `pubspec.lock` al día, documentos del backend movidos a `ai/conocimiento/10-…` y `11-…`, Firebase ignorado y grafo al día. Sin cambios de comportamiento |
 
 Las tareas pueden reordenarse o dividirse si una resulta demasiado grande para un solo Pull Request.
