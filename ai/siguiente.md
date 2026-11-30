@@ -1,43 +1,65 @@
-# T-15d · Ayudantes de pruebas y auditoría de acciones de tocar
+# T-14b · Formato, análisis y pruebas de la conexión con el backend
 
-**Rama:** `15d-ayudantes-de-pruebas` (ya creada desde `develop`)
-**Escribe este archivo:** Claude Chat. **Escribe `reporte.md`:** Claude Code (ID **T-15d**).
-**Figma:** no hace falta. Último lote de la T-15: **solo `test/` y `ai/`; no toques `lib/`.** Mandan las reglas de `ai/conocimiento/09-duplicacion.md` y lo aprendido en los lotes anteriores.
+**Rama:** `fix/14-formato-y-ci` (ya creada desde `develop`, que está en `f1d4a69` «conexion front-back»)
+**Escribe este archivo:** Claude Chat. **Escribe `reporte.md`:** Claude Code (ID **T-14b**).
+**Figma:** no hace falta. Es una corrección de la T-14 (commit `f1d4a69`, hecho a mano directo en `develop`): **no agregas funciones ni cambias comportamiento.**
 
-## Objetivo
-Quitar la duplicación de las pruebas con ayudantes comunes (T-01, T-02 y T-03 del catálogo) y, de paso, extender la auditoría de acciones de tocar a casillas e interruptores (D1 de la corrección de accesibilidad). **El número de pruebas y lo que cada una comprueba no cambian** (salvo lo que digan D1 de T-01 y la auditoría ampliada); la T-15d es para que las pruebas sean más cortas y sin copias.
+## Por qué existe esta tarea
+El CI de `f1d4a69` falló en el primer paso (`dart format --output=none --set-exit-if-changed lib test`) con **20 archivos sin formatear**, así que `flutter analyze` y `flutter test` **nunca corrieron** con el código de la conexión (dio, flutter_secure_storage, cryptography, connectivity_plus, firebase, app_links, uuid; unas 9 800 líneas nuevas). Hasta no tenerlos en verde no se puede hablar de pasar `develop` a `main`. Además, dos documentos quedaron fuera de `ai/conocimiento/` y el grafo no refleja la T-14.
 
-## 1 · T-01 · `probarSinDesbordes`
-`test/ayudantes/sin_desbordes.dart` con `probarSinDesbordes(String nombre, Future<void> Function(WidgetTester, Size) abrir, {List<(Size, double)> casos = casosMovil})` que arma el `group('sin desbordes')` con las 6 combinaciones (390×844, 360×640 y 320×640, a 1.0 y 2.0), `textScaleFactorTestValue` y la comprobación de que no hay excepciones. Úsalo en los 9 archivos del catálogo (`perfil_test`, `ajustes_test`, `buzon_test`, `juicio_test`, `inicio_test`, `comodines_test`, `fin_sprint_test`, `tienda_test` y el que falte).
-- Si algún archivo comprueba algo **extra** dentro de su matriz (otra expectativa, otro tamaño), el ayudante lo recibe por parámetro o ese archivo conserva su propia versión; no pierdas ninguna comprobación. Cuenta las pruebas antes y después de cada archivo: deben coincidir.
-- Resuelve la D1 que ya anotaste en el catálogo para T-01 y dilo en el reporte.
+Archivos que el CI marcó (para comprobar al final que ya no salen):
+`lib/core/servicios/{servicio_enlaces,servicio_push}.dart`, `lib/datos/http/{mapeadores_api,repositorio_ajustes_http,repositorio_apelaciones_http,repositorio_autenticacion_http,repositorio_examen_http}.dart`, `lib/datos/local/{almacen_paquetes_offline,base_local}.dart`, `lib/datos/red/{almacen_tokens,api_abogator,dtos_api,error_api}.dart`, `lib/datos/sincronizacion/conexion_red.dart`, `lib/funciones/acceso/bootstrap_sesion.dart`, `lib/funciones/apelaciones/sesion_apelaciones.dart`, `lib/funciones/juego/estado_juego.dart`, `test/datos/criptografia/descifrador_offline_test.dart`, `test/datos/http/repositorios_http_test.dart`, `test/datos/red/interceptor_autenticacion_test.dart`.
 
-## 2 · T-02 · Falsos y datos repetidos
-`test/ayudantes/falsos.dart` con `ProgresoFalso`, `ApelacionesFalsas` (y su lista de `Apelacion(...)` de ejemplo), `HapticaFalsa`, `CronometroFalso`, el usuario `ana` y `tocar`. Elimina las copias de `inicio_test`, `mapa_test`, `buzon_test`, `sin_vidas_test`, `ajustes_test`, `jefe_test`, `juicio_test`, `comodines_test` y `ayudante_juego.dart`. Si dos copias **no son idénticas** (un falso con una diferencia útil para una prueba), el ayudante recibe esa diferencia por parámetro; no cambies lo que la prueba comprueba.
+## 1 · Formato (punto 1)
+1. Con **Flutter 3.50.0** (la versión del CI; comprueba con `flutter --version`), ejecuta `dart format lib test`. El ancho (`page_width: 100`) sale de `analysis_options.yaml`: no lo cambies.
+2. **Haz este paso en un commit aparte y solo de formato** (sin ninguna otra edición), para que se pueda revisar como «solo espacios». Mensaje sugerido: `Se formatea el código de la conexión con dart format`.
+3. Verifica con el mismo comando del CI: `dart format --output=none --set-exit-if-changed lib test` debe salir con código 0. Anota cuántos archivos cambió el formateador (deben ser los 20 de arriba; si cambia otros, dilo en el reporte).
 
-## 3 · T-03 · Bloques de tablet repetidos
-Suma a `test/ayudantes/tamano_pantalla.dart` el cierre de prueba de tamaño u orientación que repiten `buzon_tablet_test`, `examen_tablet_test`, `juego_tablet_test` y `resultados_tablet_test`.
+## 2 · Análisis y pruebas (punto 2)
+1. `flutter pub get`, luego `flutter analyze` y `flutter test` (suite completa).
+2. **Resultado esperado:** `flutter analyze` sin avisos y las pruebas en verde (antes de la conexión eran **3350**; con las tres pruebas nuevas debe haber **más**, ninguna menos). Anota el número exacto.
+3. Si algo falla, arréglalo **con el cambio mínimo** y en commits aparte, uno por causa, con una frase que diga qué se corrigió. Reglas:
+   - Corrige solo lo que rompe análisis o pruebas por culpa de la conexión (imports sin usar, tipos, `const`, `use_build_context_synchronously`, falsos que ya no coinciden con los repositorios, pruebas que ahora ven `usarBackendReal`, etc.).
+   - **No borres ni debilites pruebas** para ponerlas en verde. Si una prueba existente choca con el nuevo comportamiento y no sabes cuál tiene la razón, **déjala y anótala como D#** con el nombre de la prueba y el error.
+   - Las pruebas siguen usando mocks: `usarBackendReal = !USAR_MOCKS && !enPruebas`. Confirma que ninguna prueba hace llamadas de red reales ni escribe en el almacenamiento seguro real.
+   - Si el arreglo exige un cambio de **diseño o de comportamiento** (no un ajuste de tipos o estilo), no lo hagas: anótalo como D# y sigue.
+4. Revisa y anota (sin cambiar nada) en el reporte:
+   - Qué dependencias nuevas trae el `pubspec.yaml` frente al `develop` anterior a `f1d4a69` (la regla pide avisarlas): nombre, versión y para qué sirve.
+   - Si `flutter build apk --debug` compila (cuando sea posible en tu entorno). Sin `google-services.json` el plugin de Google debe quedar desactivado (así lo deja `build.gradle.kts`); confirma que el build no falla por eso. Si no puedes compilar, dilo.
 
-## 4 · Auditoría ampliada (D1 de la corrección)
-En `test/auditoria/acciones_de_tocar_test.dart` (sin cambiar las escenas ni sus ayudantes), amplía la comprobación para que **también** valga para nodos habilitados, visibles y con etiqueta que tengan `checked` (casillas, opciones de justificación, selector de tamaño) o `toggled` (interruptores): deben tener `SemanticsAction.tap`. Hoy todos la tienen, así que debe pasar; si encuentra alguno que no, **lístalo como D#** y no lo arregles aquí (iría a una corrección en `lib/`). Actualiza la línea de `08-accesibilidad.md` que describe la regla («todo control con semántica de botón, casilla o interruptor…»).
+## 3 · Documentos a su lugar (punto 9)
+Con `git mv` (para conservar el historial), sin cambiar su contenido salvo el enlace interno:
+- `ESPECIFICACION_BACKEND_ENDPOINTS.md` → `ai/conocimiento/10-especificacion-backend-endpoints.md`
+- `GUIA_INTEGRACION_FRONTEND.md` → `ai/conocimiento/11-guia-integracion-frontend.md`
+
+El único enlace cruzado está en la guía (línea 4, apunta a `./ESPECIFICACION_BACKEND_ENDPOINTS.md`): actualízalo a `./10-especificacion-backend-endpoints.md`. Busca con `grep` que no queden otras referencias a los nombres viejos. En `README.md` no cambies nada.
+
+## 4 · Grafo y plan (punto 10)
+- `ai/grafo.md`: marca la **T-14 como hecha con reservas** («conexión escrita; falta prueba de extremo a extremo con el backend»), actualiza el flujo `MOCKS -.T-14.-> API`, la fila `SIG` (esta tarea) y `EXT-BACK` (repositorio `Arius-net/Abogator-Backend`, rama `develop`). Agrega los nodos nuevos **solo con lo que leas en el código** (no inventes): capa de red (`lib/datos/red/*`: `ConfiguracionApi`, `ClienteApi`/`api_abogator`, `InterceptorAutenticacion`, `AlmacenTokens`, DTOs y errores), repositorios HTTP (`lib/datos/http/*` y `mapeadores_api`), `DescifradorOffline`, `AlmacenPaquetesOffline`, `ServicioPush`, `ServicioEnlaces`, `bootstrap_sesion`, y el cambio de `PROV-REPO` (elige mock o HTTP). Cada uno con ruta, estado y flechas como el resto. Suma al registro de cambios.
+- `ai/conocimiento/04-plan-de-tareas.md`: fila de la T-14 («hecha» con la reserva anterior) y agrega la T-14b (esta corrección).
+- `ai/conocimiento/00-proyecto.md`: en «Módulos», el bloque «Pendiente de aplicar en el código» sigue siendo cierto en parte: actualízalo con lo que haga hoy el código (el orden lo trae el servidor en `numero`; el backend siembra **4** módulos: Datos = 1, Licencias = 2, Delitos = 3, Contratos = 4, sin Auditoría). **Solo describe lo que veas en `lib/` y en el contrato; no cambies el orden decidido por el usuario** (Licencias, Datos, Delitos, Contratos, Auditoría).
+- `ai/conocimiento/05-reglas-y-seguridad.md`: si las dependencias nuevas cambian lo que dice (por ejemplo, tokens ya en almacenamiento seguro), ajusta esa línea; si no, no lo toques.
+- `ai/conocimiento/01-flujo-de-trabajo.md`: añade una línea: **no se hacen commits directos a `develop`** (la conexión `f1d4a69` se hizo así y rompió el CI). Si ya lo dice, no repitas.
+
+## 5 · Archivo que falta ignorar (hallazgo extra)
+`.gitignore` **no** excluye `android/app/google-services.json` ni `ios/Runner/GoogleService-Info.plist` (revísalo). Agrega ambas rutas con un comentario breve («configuración de Firebase: no se versiona») y confirma con `git check-ignore -v` que quedan ignoradas. Si alguno de los dos archivos ya está versionado, **avísalo como D# y no lo borres** (lo decide el usuario).
 
 ## Reglas
-- **No toques `lib/`.** Si una prueba necesita un cambio en `lib/` para poder compartirse, déjala como está y anótalo.
-- Mismo número de pruebas por archivo y misma cobertura; la auditoría de escenas sin tocar; `flutter analyze` y `dart format` limpios; suite completa verde (≥ 3324 pruebas, y las de la auditoría ampliada si agregas casos).
-- Los ayudantes nuevos llevan un comentario de documentación breve y, si merece la pena, una prueba mínima de sí mismos (por ejemplo, que `probarSinDesbordes` registra las 6 pruebas); no pongas pruebas por pruebas.
-- Medición: líneas de `test/` antes y después, y puntos de cambio (9 matrices → 1, 4 falsos duplicados → 1). Anótalo en «Resultados por lote» de `09` y marca la T-15d como hecha.
-- Grafo: nodos de los ayudantes nuevos (si el grafo lleva ayudantes de pruebas; si no, no inventes nodos), registro de cambios y estado. **Al terminar, deja la T-15 completa:** actualiza la fila de la T-15 en el plan y el grafo para que yo cierre con el merge.
+- Commits pequeños y sin prefijo, sin menciones a Claude; revisa con `git log -1 --format=%B` antes de subir. Sube la rama; **el usuario abre el Pull Request hacia `develop`**. No hagas merge.
+- No agregues dependencias ni cambies versiones en `pubspec.yaml`. No toques `ESPECIFICACION…`/`GUIA…` salvo moverlos y el enlace.
+- No cambies comportamiento, textos visibles ni contratos con el backend. No toques el repositorio del backend.
+- Mientras la rama no pase `dart format`, `flutter analyze` y `flutter test`, no la des por terminada.
 
 ## Archivos permitidos
-`test/` (incluido `test/ayudantes/` y `test/auditoria/acciones_de_tocar_test.dart`), `ai/conocimiento/08-accesibilidad.md`, `ai/conocimiento/09-duplicacion.md`, `ai/grafo.md`, `ai/conocimiento/04-plan-de-tareas.md` y `ai/reporte.md`.
+Cualquiera de `lib/` y `test/` **solo** para formato y las correcciones mínimas del punto 2; `.gitignore`; los dos documentos movidos; `ai/grafo.md`, `ai/conocimiento/{00,01,04,05}-*.md` y `ai/reporte.md`.
 
 ## Criterios de aceptación
-- [ ] `probarSinDesbordes`, falsos comunes y cierre de tablet creados y usados; sin copias en los archivos del catálogo (o cada excepción justificada).
-- [ ] Mismo número de pruebas por archivo; cobertura intacta.
-- [ ] Auditoría de acciones de tocar ampliada a `checked` y `toggled`, verde (o D# con los controles que falten).
-- [ ] `lib/` sin cambios.
-- [ ] Líneas de `test/` antes y después en `09`; T-15d hecha.
-- [ ] `dart format`, `flutter analyze` limpios; suite completa verde; commits sin prefijo y sin menciones a Claude.
+- [ ] `dart format --output=none --set-exit-if-changed lib test` sale con 0; commit de formato aparte y solo de formato.
+- [ ] `flutter analyze` sin avisos; `flutter test` verde con **más de 3350** pruebas (número exacto en el reporte); ninguna prueba debilitada ni borrada.
+- [ ] Documentos movidos a `ai/conocimiento/10-…` y `11-…` con el enlace interno corregido; nada queda en la raíz salvo `README.md`.
+- [ ] Grafo, plan, `00` y `01` actualizados con lo que dice el código; T-14 «hecha con reservas» y T-14b registrada.
+- [ ] `google-services.json` y `GoogleService-Info.plist` ignorados (o D# si ya estaban versionados).
+- [ ] Commits sin prefijo y sin menciones a Claude.
 
 ## Para el reporte
-Líneas de `test/` antes y después, número de pruebas por archivo tocado (antes y después), qué quedó fuera y por qué, resultado de la auditoría ampliada y dudas numeradas (D1, D2…).
+Resultado de cada comando (formato, análisis, pruebas con el número exacto, build si pudiste), archivos que cambió el formateador, lista de arreglos del punto 2 (uno por línea), dependencias nuevas con su versión, qué quedó sin arreglar y por qué, y dudas numeradas (D1, D2…). Marca como **pendiente de otras personas**: prueba de extremo a extremo con el backend, confirmación del CI del backend, `google-services.json` real y `API_BASE_URL` de producción.
