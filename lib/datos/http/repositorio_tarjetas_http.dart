@@ -42,6 +42,10 @@ class RepositorioTarjetasHttp implements RepositorioTarjetas {
   /// Número de orden (1..10) de [tarjetaId] dentro del paquete activo.
   int? ordenDeTarjeta(String tarjetaId) => _ordenPorTarjeta[tarjetaId];
 
+  /// Devuelve el paquete cifrado guardado en SQLite para [sprintId], si existe.
+  Future<PaqueteSprintLocal?> obtenerPaqueteLocal(String sprintId) =>
+      _almacenPaquetes.obtenerPorSprint(sprintId);
+
   /// Descarga (o recupera del caché SQLite) el paquete cifrado del sprint.
   ///
   /// En caso de `409 INTENTO_EN_CURSO`, recupera el paquete local si existe para

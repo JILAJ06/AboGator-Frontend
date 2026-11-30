@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/rutas.dart';
+import '../../../componentes/aviso_snack.dart';
 import '../../../componentes/boton_app.dart';
 import '../../../componentes/boton_atras.dart';
 import '../../../componentes/boton_cerrar.dart';
@@ -16,6 +17,7 @@ import '../../../core/adaptativo/clase_pantalla.dart';
 import '../../../core/tema/iconos_app.dart';
 import '../../../core/textos/textos.dart';
 import '../../../core/utilidades/extensiones_contexto.dart';
+import '../../../datos/repositorios/proveedores_repositorios.dart';
 import '../aviso_error.dart';
 import 'estado_recuperacion.dart';
 import 'marco_recuperacion.dart';
@@ -206,8 +208,16 @@ class _PantallaCorreoEnviadoState extends ConsumerState<PantallaCorreoEnviado> {
         BotonApp(
           key: const ValueKey('boton-abrir-correo'),
           texto: Textos.abrirCorreo,
-          // T-14: abrir la app de correo; el enlace profundo trae el token.
-          alPresionar: () => context.go(Rutas.recuperarNuevaCon(tokenDemoRecuperacion)),
+          alPresionar: () {
+            if (usarBackendReal) {
+              mostrarAviso(
+                context,
+                'Abre el enlace abogator://restablecer que llegó a tu correo para crear tu nueva contraseña.',
+              );
+            } else {
+              context.go(Rutas.recuperarNuevaCon(tokenDemoRecuperacion));
+            }
+          },
         ),
         const SizedBox(height: 8),
         BotonApp(

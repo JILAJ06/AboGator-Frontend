@@ -40,7 +40,13 @@ abstract interface class RepositorioExamen {
 }
 
 /// Por qué el servidor rechazó una operación del examen.
-enum MotivoExcepcionExamen { sinConexion, sinVidas, intentoCerrado, examenNoDisponible }
+enum MotivoExcepcionExamen {
+  sinConexion,
+  sinVidas,
+  intentoCerrado,
+  examenNoDisponible,
+  pausaAgotada,
+}
 
 class ExcepcionExamen implements Exception {
   const ExcepcionExamen(this.motivo);

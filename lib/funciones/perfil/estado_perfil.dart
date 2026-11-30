@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../datos/modelos/modulo.dart';
 import '../../datos/modelos/resumen_perfil.dart';
+import '../../datos/red/dtos_api.dart';
 import '../../datos/repositorios/proveedores_repositorios.dart';
 import '../acceso/sesion.dart';
 import '../apelaciones/pantalla_buzon.dart';
@@ -65,6 +66,22 @@ List<ProviderOrFamily> get proveedoresDeLaPersona => [
 /// los datos de la persona. Si falla, lanza y no cambia nada.
 Future<void> cerrarSesion(WidgetRef ref) async {
   await ref.read(repositorioAutenticacionProvider).cerrarSesion();
+  ref.read(sesionProvider.notifier).cerrar();
+  for (final p in proveedoresDeLaPersona) {
+    ref.invalidate(p);
+  }
+}
+
+/// Exporta los datos personales del usuario autenticado (`GET /v1/me/datos`, ARCO).
+Future<DatosPersonalesDto> exportarDatosPersonales(WidgetRef ref) =>
+    ref.read(apiAbogatorProvider).exportarDatosPersonales();
+
+/// Elimina permanentemente la cuenta del usuario (`DELETE /v1/me`, ARCO) y
+/// limpia tokens, caché offline, sesión y proveedores de la persona.
+Future<void> eliminarCuenta(WidgetRef ref) async {
+  await ref.read(apiAbogatorProvider).eliminarMe();
+  await ref.read(almacenTokensProvider).limpiar();
+  await ref.read(almacenPaquetesOfflineProvider).limpiarTodo();
   ref.read(sesionProvider.notifier).cerrar();
   for (final p in proveedoresDeLaPersona) {
     ref.invalidate(p);

@@ -7,6 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/servicios/servicio_enlaces.dart';
 import '../../core/servicios/servicio_push.dart';
 import '../../funciones/acceso/sesion.dart';
+import '../../funciones/apelaciones/pantalla_buzon.dart';
+import '../../funciones/inicio/estado_inicio.dart';
+import '../../funciones/mapa/estado_mapa.dart';
+import '../../funciones/perfil/estado_perfil.dart';
+import '../../funciones/tienda/estado_tienda.dart';
+import '../../funciones/vidas/pantalla_sin_vidas.dart';
 import '../http/repositorio_ajustes_http.dart';
 import '../http/repositorio_apelaciones_http.dart';
 import '../http/repositorio_autenticacion_http.dart';
@@ -34,6 +40,7 @@ import '../mocks/mock_tarjetas.dart';
 import '../mocks/mock_tienda.dart';
 import '../mocks/mock_vidas.dart';
 import '../mocks/onboarding_en_memoria.dart';
+import '../modelos/usuario.dart';
 import '../red/almacen_tokens.dart';
 import '../red/api_abogator.dart';
 import '../red/cliente_api.dart';
@@ -200,6 +207,34 @@ final repositorioRespuestasProvider = Provider<RepositorioRespuestas>((ref) {
   return RepositorioRespuestasHttp(
     api: ref.watch(apiAbogatorProvider),
     almacenPaquetes: ref.watch(almacenPaquetesOfflineProvider),
+    onSincronizado: (res) {
+      if (!ref.mounted) return;
+      final usuarioActual = ref.read(sesionProvider);
+      if (usuarioActual != null) {
+        ref
+            .read(sesionProvider.notifier)
+            .iniciar(
+              Usuario(
+                id: usuarioActual.id,
+                nombre: usuarioActual.nombre,
+                correo: usuarioActual.correo,
+                perfil: usuarioActual.perfil,
+                nivel: res.jugador.nivel,
+                xp: res.jugador.xp,
+                racha: res.jugador.rachaActual,
+              ),
+            );
+      }
+      ref
+        ..invalidate(datosInicioProvider)
+        ..invalidate(datosModuloProvider)
+        ..invalidate(vidasActualesProvider)
+        ..invalidate(datosTiendaProvider)
+        ..invalidate(datosPerfilProvider)
+        ..invalidate(apelacionesPendientesProvider)
+        ..invalidate(datosBuzonProvider)
+        ..invalidate(retoDiarioProvider);
+    },
   );
 });
 

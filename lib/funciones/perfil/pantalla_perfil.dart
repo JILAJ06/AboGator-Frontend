@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +17,7 @@ import '../../core/adaptativo/clase_pantalla.dart';
 import '../../core/tema/iconos_app.dart';
 import '../../core/textos/textos.dart';
 import '../../core/utilidades/extensiones_contexto.dart';
+import '../../datos/repositorios/proveedores_repositorios.dart';
 import '../../datos/sincronizacion/estado_sincronizacion.dart';
 import '../inicio/logica_inicio.dart';
 import '../tienda/pantalla_tienda.dart';
@@ -59,6 +63,101 @@ class _Perfil extends ConsumerStatefulWidget {
 
 class _PerfilState extends ConsumerState<_Perfil> {
   bool _cerrando = false;
+  bool _exportando = false;
+  bool _eliminando = false;
+
+  Future<void> _exportarDatos() async {
+    if (_exportando) return;
+    _exportando = true;
+    try {
+      final datos = await exportarDatosPersonales(ref);
+      if (!mounted) return;
+      const codificador = JsonEncoder.withIndent('  ');
+      final jsonTexto = codificador.convert(<String, dynamic>{
+        'id': datos.id,
+        'nombre': datos.nombre,
+        'correo': datos.correo,
+        'perfil': datos.perfil,
+        'zona_horaria': datos.zonaHoraria,
+        'creado_en': datos.creadoEn.toUtc().toIso8601String(),
+        'consentimientos': datos.consentimientos,
+        'dispositivos_push': datos.dispositivosPush,
+      });
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Tus datos personales (ARCO)'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 360, maxWidth: 420),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                jsonTexto,
+                style: ctx.estilos.codigo.copyWith(color: ctx.tokens.textoPrimario),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: jsonTexto));
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
+                if (!mounted) return;
+                mostrarAviso(
+                  context,
+                  'Datos copiados al portapapeles.',
+                  clave: const ValueKey('aviso-datos-copiados'),
+                );
+              },
+              child: const Text('Copiar JSON'),
+            ),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text(Textos.cerrar)),
+          ],
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      mostrarAviso(
+        context,
+        'No se pudieron exportar tus datos. Intenta de nuevo.',
+        clave: const ValueKey('error-exportar-datos'),
+      );
+    } finally {
+      _exportando = false;
+    }
+  }
+
+  Future<void> _eliminarCuenta() async {
+    if (_eliminando) return;
+    final paso1 = await DialogoConfirmacion.mostrar(
+      context,
+      titulo: '¿Eliminar tu cuenta?',
+      texto: 'Esta acción eliminará permanentemente tu cuenta, tu progreso, tus certificados y todos tus datos personales.',
+      textoConfirmar: 'Continuar',
+    );
+    if (!paso1 || !mounted) return;
+    final paso2 = await DialogoConfirmacion.mostrar(
+      context,
+      titulo: 'Confirmación final',
+      texto: 'Esta acción es irreversible y no podrás recuperar tu cuenta. ¿Seguro que deseas eliminarla definitivamente?',
+      textoConfirmar: 'Eliminar definitivamente',
+    );
+    if (!paso2 || !mounted) return;
+    _eliminando = true;
+    final enrutador = GoRouter.of(context);
+    try {
+      await eliminarCuenta(ref);
+      enrutador.go(Rutas.inicioSesion);
+    } on Object {
+      _eliminando = false;
+      if (!mounted) return;
+      mostrarAviso(
+        context,
+        'No se pudo eliminar tu cuenta. Intenta de nuevo.',
+        clave: const ValueKey('error-eliminar-cuenta'),
+      );
+    }
+  }
 
   Future<void> _cerrarSesion() async {
     if (_cerrando) return;
@@ -208,6 +307,21 @@ class _PerfilState extends ConsumerState<_Perfil> {
           texto: Textos.menuTerminos,
           alPresionar: () => context.push(Rutas.legalTerminos),
         ),
+        if (usarBackendReal) ...[
+          FilaMenu(
+            key: const ValueKey('menu-exportar-datos'),
+            icono: IconosApp.doc,
+            texto: 'Exportar mis datos',
+            alPresionar: _exportarDatos,
+          ),
+          FilaMenu(
+            key: const ValueKey('menu-eliminar-cuenta'),
+            icono: IconosApp.alert,
+            texto: 'Eliminar cuenta',
+            peligro: true,
+            alPresionar: _eliminarCuenta,
+          ),
+        ],
         FilaMenu(
           key: const ValueKey('menu-cerrar-sesion'),
           icono: IconosApp.logout,

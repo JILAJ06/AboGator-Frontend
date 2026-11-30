@@ -43,10 +43,18 @@ class _AdaptadorFalso implements HttpClientAdapter {
 
 void main() {
   const cfg = ConfiguracionApi(
-    urlBase: 'http://localhost:8000/v1',
+    urlBase: 'https://abogator-api-production.up.railway.app/v1',
     versionAvisoPrivacidad: 'v0-prueba',
     versionTerminos: 'v0-prueba',
   );
+
+  test('kApiBaseUrl apunta por defecto a Railway producción HTTPS', () {
+    expect(kApiBaseUrl, 'https://abogator-api-production.up.railway.app/v1');
+    expect(
+      ConfiguracionApi.desdeEntorno().urlBase,
+      'https://abogator-api-production.up.railway.app/v1',
+    );
+  });
 
   group('InterceptorAutenticacion (Dio + mutex single-flight)', () {
     test(

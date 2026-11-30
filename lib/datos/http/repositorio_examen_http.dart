@@ -367,9 +367,9 @@ class RepositorioExamenHttp implements RepositorioExamen {
       CodigoErrorApi.sprintBloqueado || CodigoErrorApi.noEncontrado => const ExcepcionExamen(
         MotivoExcepcionExamen.examenNoDisponible,
       ),
+      CodigoErrorApi.pausaAgotada => const ExcepcionExamen(MotivoExcepcionExamen.pausaAgotada),
       CodigoErrorApi.intentoCerrado ||
-      CodigoErrorApi.intentoEnCurso ||
-      CodigoErrorApi.pausaAgotada => const ExcepcionExamen(MotivoExcepcionExamen.intentoCerrado),
+      CodigoErrorApi.intentoEnCurso => const ExcepcionExamen(MotivoExcepcionExamen.intentoCerrado),
       _ => const ExcepcionExamen(MotivoExcepcionExamen.examenNoDisponible),
     };
   }

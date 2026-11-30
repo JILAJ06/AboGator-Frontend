@@ -6,12 +6,16 @@ import 'package:abogator/app/rutas.dart';
 import 'package:abogator/core/servicios/servicio_enlaces.dart';
 import 'package:abogator/core/servicios/servicio_push.dart';
 import 'package:abogator/datos/http/mapeadores_api.dart';
+import 'package:abogator/datos/http/repositorio_ajustes_http.dart';
+import 'package:abogator/datos/http/repositorio_apelaciones_http.dart';
 import 'package:abogator/datos/http/repositorio_autenticacion_http.dart';
 import 'package:abogator/datos/http/repositorio_examen_http.dart';
+import 'package:abogator/datos/http/repositorio_perfil_http.dart';
 import 'package:abogator/datos/http/repositorio_progreso_http.dart';
 import 'package:abogator/datos/http/repositorio_respuestas_http.dart';
 import 'package:abogator/datos/http/repositorio_tarjetas_http.dart';
 import 'package:abogator/datos/local/almacen_paquetes_offline.dart';
+import 'package:abogator/datos/mocks/ajustes_en_memoria.dart';
 import 'package:abogator/datos/modelos/articulo_tienda.dart';
 import 'package:abogator/datos/modelos/examen.dart';
 import 'package:abogator/datos/modelos/respuesta_pendiente.dart';
@@ -25,9 +29,11 @@ import 'package:abogator/datos/red/dtos_api.dart';
 import 'package:abogator/datos/red/error_api.dart';
 import 'package:abogator/datos/repositorios/repositorio_autenticacion.dart';
 import 'package:abogator/datos/repositorios/repositorio_examen.dart';
+import 'package:abogator/funciones/acceso/bootstrap_sesion.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 class _AdaptadorMock implements HttpClientAdapter {
   _AdaptadorMock(this.onRequest);
@@ -612,5 +618,334 @@ void main() {
         expect(abandonado, isTrue);
       },
     );
+  });
+
+  group('Paso 4: Preferencias (GET/PUT /v1/me/preferencias) y zona horaria (PATCH /v1/me)', () {
+    test('sincronizarZonaHoraria envía PATCH /v1/me solo cuando la zona IANA difiere', () async {
+      final patches = <Map<String, dynamic>>[];
+      final cliente = crearCliente(
+        _AdaptadorMock((o) async {
+          if (o.path == '/me' && o.method == 'GET') {
+            return (
+              status: 200,
+              body: {
+                'id': 'u-1',
+                'nombre': 'Ana',
+                'correo': 'ana@ejemplo.com',
+                'perfil': 'desarrollador',
+                'rol': 'jugador',
+                'estado_cuenta': 'activo',
+                'zona_horaria': 'America/Mexico_City',
+                'nivel': 1,
+                'xp': 0,
+                'monedas': 0,
+                'racha_actual': 0,
+                'racha_maxima': 0,
+                'creado_en': '2026-11-29T06:00:00Z',
+              },
+            );
+          }
+          if (o.path == '/me' && o.method == 'PATCH') {
+            final body = o.data as Map<String, dynamic>;
+            patches.add(body);
+            return (
+              status: 200,
+              body: {
+                'id': 'u-1',
+                'nombre': 'Ana',
+                'correo': 'ana@ejemplo.com',
+                'perfil': 'desarrollador',
+                'rol': 'jugador',
+                'estado_cuenta': 'activo',
+                'zona_horaria': body['zona_horaria'],
+                'nivel': 1,
+                'xp': 0,
+                'monedas': 0,
+                'racha_actual': 0,
+                'racha_maxima': 0,
+                'creado_en': '2026-11-29T06:00:00Z',
+              },
+            );
+          }
+          return (status: 404, body: null);
+        }),
+      );
+      addTearDown(cliente.cerrar);
+
+      final api = ApiAbogator(cliente);
+      final igual = await sincronizarZonaHoraria(
+        api,
+        obtenerZonaLocal: () async => 'America/Mexico_City',
+      );
+      expect(igual.zonaHoraria, 'America/Mexico_City');
+      expect(patches, isEmpty);
+
+      final actualizada = await sincronizarZonaHoraria(
+        api,
+        obtenerZonaLocal: () async => 'America/Monterrey',
+      );
+      expect(actualizada.zonaHoraria, 'America/Monterrey');
+      expect(patches, [
+        {'zona_horaria': 'America/Monterrey'},
+      ]);
+    });
+
+    test(
+      'RepositorioAjustesHttp restaura GET /me/preferencias y envía objeto completo en PUT',
+      () async {
+        Map<String, dynamic>? ultimoPut;
+        final cliente = crearCliente(
+          _AdaptadorMock((o) async {
+            if (o.path == '/me/preferencias' && o.method == 'GET') {
+              return (
+                status: 200,
+                body: {
+                  'modo_oscuro': true,
+                  'escala_texto': 1.4,
+                  'etiquetas_lector': false,
+                  'botones_en_lugar_de_deslizar': true,
+                  'haptica': false,
+                  'tiempo_extendido': true,
+                  'reducir_animaciones': true,
+                  'notif_racha': true,
+                  'notif_apelaciones': false,
+                  'notif_vidas': true,
+                },
+              );
+            }
+            if (o.path == '/me/preferencias' && o.method == 'PUT') {
+              ultimoPut = o.data as Map<String, dynamic>;
+              return (status: 200, body: ultimoPut);
+            }
+            return (status: 404, body: null);
+          }),
+        );
+        addTearDown(cliente.cerrar);
+
+        final repo = RepositorioAjustesHttp(
+          local: AjustesEnMemoria(),
+          api: ApiAbogator(cliente),
+          tieneSesion: () => true,
+        );
+
+        final sinc = await repo.sincronizarDesdeServidor();
+        expect(sinc.ajustes.modoTema, ThemeMode.dark);
+        expect(sinc.ajustes.escalaTexto, 140);
+        expect(sinc.ajustes.soloBotones, isTrue);
+        expect(sinc.ajustes.tiempoExtendido, isTrue);
+        expect(sinc.ajustes.reducirAnimaciones, isTrue);
+
+        await repo.guardar(sinc.ajustes.copyWith(escalaTexto: 160));
+        expect(ultimoPut, isNotNull);
+        expect(ultimoPut!.keys, hasLength(10));
+        expect(ultimoPut!['escala_texto'], 1.6);
+        expect(ultimoPut!['modo_oscuro'], isTrue);
+        expect(ultimoPut!['tiempo_extendido'], isTrue);
+      },
+    );
+  });
+
+  group('Paso 5: Pausa/Reanudar examen (409 PAUSA_AGOTADA), Apelaciones y ARCO', () {
+    test('reanudarConDetalle devuelve segundos_restantes y 409 PAUSA_AGOTADA se mapea', () async {
+      var segundoLlamado = false;
+      final cliente = crearCliente(
+        _AdaptadorMock((o) async {
+          if (o.path == '/intentos/ex-1/reanudar') {
+            if (!segundoLlamado) {
+              segundoLlamado = true;
+              return (
+                status: 200,
+                body: {
+                  'pausado': false,
+                  'segundos_restantes': 11.5,
+                  'decision': {
+                    'orden': 2,
+                    'hora_crisis': 6,
+                    'segundos_limite': 22.0,
+                    'tarjeta': {
+                      'id': 'tar-ex-2',
+                      'version': 1,
+                      'categoria': 'datos',
+                      'personaje_nombre': 'Inspectora',
+                      'personaje_rol': 'INAI',
+                      'iniciales': 'IN',
+                      'texto': 'Notificación en 72 horas.',
+                    },
+                  },
+                },
+              );
+            }
+            return (
+              status: 409,
+              body: {
+                'error': {
+                  'codigo': 'PAUSA_AGOTADA',
+                  'mensaje': 'Se excedió el máximo de 15 minutos en pausa.',
+                  'request_id': 'req_pausa',
+                },
+              },
+            );
+          }
+          return (status: 404, body: null);
+        }),
+      );
+      addTearDown(cliente.cerrar);
+
+      final api = ApiAbogator(cliente);
+      final repo = RepositorioExamenHttp(
+        api: api,
+        progreso: RepositorioProgresoHttp(api),
+        enLinea: () => true,
+      );
+
+      final detalle = await repo.reanudarConDetalle('ex-1');
+      expect(detalle.pausado, isFalse);
+      expect(detalle.segundosRestantes, 11.5);
+      final decision = MapeadoresApi.decisionCrisisDesdeDto(
+        detalle.decision,
+        segundosRestantes: detalle.segundosRestantes,
+      );
+      expect(decision.limite, const Duration(milliseconds: 9500));
+
+      await expectLater(
+        () => repo.reanudarConDetalle('ex-1'),
+        throwsA(
+          isA<ExcepcionExamen>().having(
+            (e) => e.motivo,
+            'motivo',
+            MotivoExcepcionExamen.pausaAgotada,
+          ),
+        ),
+      );
+    });
+
+    test('RepositorioApelacionesHttp pide detalle solo de vencidas y nunca de proximas', () async {
+      final detallesPedidos = <String>[];
+      final cliente = crearCliente(
+        _AdaptadorMock((o) async {
+          if (o.path == '/apelaciones') {
+            return (
+              status: 200,
+              body: {
+                'vencidas': [
+                  {
+                    'id': 'ap-vencida',
+                    'tarjeta_id': 't-1',
+                    'tarjeta_version': 1,
+                    'etapa': 1,
+                    'proxima_revision': '2026-11-28T10:00:00Z',
+                    'estado': 'pendiente',
+                  },
+                ],
+                'proximas': [
+                  {
+                    'id': 'ap-futura',
+                    'tarjeta_id': 't-2',
+                    'tarjeta_version': 1,
+                    'etapa': 2,
+                    'proxima_revision': '2026-12-05T10:00:00Z',
+                    'estado': 'pendiente',
+                  },
+                ],
+              },
+            );
+          }
+          if (o.path.startsWith('/apelaciones/')) {
+            final id = o.path.replaceFirst('/apelaciones/', '');
+            detallesPedidos.add(id);
+            return (
+              status: 200,
+              body: {
+                'id': id,
+                'etapa': 1,
+                'tarjeta_id': 't-1',
+                'tarjeta_version': 1,
+                'texto': 'Caso vencido listo para juicio.',
+                'categoria': 'datos',
+                'personaje_nombre': 'Luis',
+                'personaje_rol': 'CTO',
+                'iniciales': 'LU',
+              },
+            );
+          }
+          return (status: 404, body: null);
+        }),
+      );
+      addTearDown(cliente.cerrar);
+
+      final repo = RepositorioApelacionesHttp(
+        api: ApiAbogator(cliente),
+        ahora: () => DateTime.utc(2026, 11, 29, 12),
+      );
+      final buzon = await repo.obtenerBuzon();
+
+      expect(detallesPedidos, ['ap-vencida']);
+      expect(buzon.deHoy.map((a) => a.id), ['ap-vencida']);
+      expect(buzon.total, 2);
+    });
+
+    test('ARCO (GET /v1/me/datos, DELETE /v1/me) y Perfil con movimientos', () async {
+      var eliminada = false;
+      final cliente = crearCliente(
+        _AdaptadorMock((o) async {
+          if (o.path == '/me/datos' && o.method == 'GET') {
+            return (
+              status: 200,
+              body: {
+                'id': 'u-arco',
+                'nombre': 'Sofía',
+                'correo': 'sofia@ejemplo.com',
+                'perfil': 'legal',
+                'zona_horaria': 'America/Mexico_City',
+                'creado_en': '2026-11-01T00:00:00Z',
+                'consentimientos': [
+                  {'tipo': 'aviso_privacidad', 'version': 'v0-prueba'},
+                ],
+                'dispositivos_push': <Map<String, dynamic>>[],
+              },
+            );
+          }
+          if (o.path == '/me' && o.method == 'DELETE') {
+            eliminada = true;
+            return (status: 204, body: null);
+          }
+          if (o.path == '/me/movimientos') {
+            return (
+              status: 200,
+              body: {
+                'items': [
+                  {
+                    'id': 1,
+                    'recurso': 'monedas',
+                    'cantidad': 15,
+                    'saldo_resultante': 15,
+                    'motivo': 'reto_diario',
+                    'detalle': null,
+                    'creado_en': '2026-11-29T12:00:00Z',
+                  },
+                ],
+                'total': 1,
+                'pagina': 1,
+                'por_pagina': 20,
+              },
+            );
+          }
+          return (status: 404, body: null);
+        }),
+      );
+      addTearDown(cliente.cerrar);
+
+      final api = ApiAbogator(cliente);
+      final datos = await api.exportarDatosPersonales();
+      expect(datos.correo, 'sofia@ejemplo.com');
+      expect(datos.consentimientos, hasLength(1));
+
+      final repoPerfil = RepositorioPerfilHttp(api);
+      final movs = await repoPerfil.obtenerMovimientos();
+      expect(movs.items.single.motivo, 'reto_diario');
+
+      await api.eliminarMe();
+      expect(eliminada, isTrue);
+    });
   });
 }

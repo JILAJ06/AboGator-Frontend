@@ -74,24 +74,36 @@ class PantallaJuego extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final datos = ref.watch(datosJuegoProvider(sprintId));
-    if (datos.hasError &&
-        datos.error is ExcepcionApi &&
-        (datos.error! as ExcepcionApi).codigo == CodigoErrorApi.intentoEnCurso &&
-        (datos.error! as ExcepcionApi).intentoIdEnCurso != null) {
-      final intentoActivoId = (datos.error! as ExcepcionApi).intentoIdEnCurso!;
-      return Scaffold(
-        body: MensajePantalla(
-          texto: 'Ya tienes otro intento en curso. Abandónalo para empezar este sprint.',
-          textoBoton: 'Abandonar intento anterior',
-          alPresionar: () async {
-            final repo = ref.read(repositorioTarjetasProvider);
-            if (repo is RepositorioTarjetasHttp) {
-              await repo.abandonarIntento(intentoActivoId);
-            }
-            ref.invalidate(datosJuegoProvider(sprintId));
-          },
-        ),
-      );
+    if (datos.hasError && datos.error is ExcepcionApi) {
+      final apiError = datos.error! as ExcepcionApi;
+      if (apiError.codigo == CodigoErrorApi.intentoEnCurso && apiError.intentoIdEnCurso != null) {
+        final intentoActivoId = apiError.intentoIdEnCurso!;
+        return Scaffold(
+          body: MensajePantalla(
+            texto: 'Ya tienes otro intento en curso. Abandónalo para empezar este sprint.',
+            textoBoton: 'Abandonar intento anterior',
+            alPresionar: () async {
+              final repo = ref.read(repositorioTarjetasProvider);
+              if (repo is RepositorioTarjetasHttp) {
+                await repo.abandonarIntento(intentoActivoId);
+              }
+              ref.invalidate(datosJuegoProvider(sprintId));
+            },
+          ),
+        );
+      }
+      if (apiError.codigo == CodigoErrorApi.sinVidas) {
+        return const Scaffold(body: PantallaSinVidas());
+      }
+      if (apiError.codigo == CodigoErrorApi.sprintBloqueado) {
+        return Scaffold(
+          body: MensajePantalla(
+            texto: apiError.mensaje.isEmpty ? 'Este sprint aún está bloqueado.' : apiError.mensaje,
+            textoBoton: Textos.volverAlMapa,
+            alPresionar: () => volver(context, null),
+          ),
+        );
+      }
     }
     return Scaffold(
       body: VistaAsincrona(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utilidades/uuid.dart';
 import '../../datos/http/mapeadores_api.dart';
 import '../../datos/http/repositorio_tarjetas_http.dart';
+import '../../datos/local/almacen_paquetes_offline.dart';
 import '../../datos/modelos/apelacion.dart';
 import '../../datos/modelos/articulo_tienda.dart';
 import '../../datos/modelos/estado_startup.dart';
@@ -12,6 +13,7 @@ import '../../datos/modelos/modulo.dart';
 import '../../datos/modelos/respuesta_pendiente.dart';
 import '../../datos/modelos/tarjeta.dart';
 import '../../datos/modelos/vidas.dart';
+import '../../datos/red/error_api.dart';
 import '../../datos/repositorios/proveedores_repositorios.dart';
 import '../../datos/sincronizacion/estado_sincronizacion.dart';
 import '../inicio/estado_inicio.dart';
@@ -70,7 +72,20 @@ final datosJuegoProvider = FutureProvider.autoDispose.family<DatosJuego, String>
   final repoProgreso = ref.watch(repositorioProgresoProvider);
   final repoTienda = ref.watch(repositorioTiendaProvider);
 
-  final vidas = await repoVidas.obtenerVidas();
+  final PaqueteSprintLocal? paqueteLocal = repoTarjetas is RepositorioTarjetasHttp
+      ? await repoTarjetas.obtenerPaqueteLocal(sprintId)
+      : null;
+
+  Vidas vidas;
+  try {
+    vidas = await repoVidas.obtenerVidas();
+  } on ExcepcionApi catch (e) {
+    if (paqueteLocal != null && e.esErrorRed) {
+      vidas = const Vidas(cantidad: 1);
+    } else {
+      rethrow;
+    }
+  }
 
   (Modulo?, Sprint?) ubicar(List<Modulo> modulos) {
     for (final m in modulos) {
@@ -95,11 +110,40 @@ final datosJuegoProvider = FutureProvider.autoDispose.family<DatosJuego, String>
     }
   }
 
+  Future<EstadoStartup> estadoSeguro() async {
+    try {
+      return await repoProgreso.obtenerEstadoStartup();
+    } on ExcepcionApi catch (e) {
+      if (paqueteLocal != null && e.esErrorRed) {
+        return MapeadoresApi.estadoStartupDesdeDto(paqueteLocal.indicadores);
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<Modulo>> modulosSeguros() async {
+    try {
+      return await repoProgreso.obtenerModulos();
+    } on ExcepcionApi catch (e) {
+      if (paqueteLocal != null && e.esErrorRed) return const [];
+      rethrow;
+    }
+  }
+
+  Future<Map<Comodin, int>> comodinesSeguros() async {
+    try {
+      return await repoTienda.obtenerComodines();
+    } on ExcepcionApi catch (e) {
+      if (paqueteLocal != null && e.esErrorRed) return const {};
+      rethrow;
+    }
+  }
+
   final (lista, estado, modulos, comodines) = await (
     tarjetas(),
-    repoProgreso.obtenerEstadoStartup(),
-    repoProgreso.obtenerModulos(),
-    repoTienda.obtenerComodines(),
+    estadoSeguro(),
+    modulosSeguros(),
+    comodinesSeguros(),
   ).wait;
 
   final (modulo, sprint) = ubicar(modulos);

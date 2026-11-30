@@ -126,6 +126,17 @@ class InterceptorAutenticacion extends QueuedInterceptor {
       await almacen.guardarTokens(ParTokens(accessToken: newAccess, refreshToken: newRefresh));
       completer.complete(newAccess);
       return newAccess;
+    } on DioException catch (e) {
+      // Solo revocamos la sesión local si el servidor rechazó el refresh token
+      // (401/400/403). Ante una caída transitoria de red o 5xx conservamos los
+      // tokens para no expulsar al jugador en modo offline.
+      final status = e.response?.statusCode;
+      if (status == 400 || status == 401 || status == 403) {
+        await almacen.limpiar();
+        await onSesionRevocada();
+      }
+      if (!completer.isCompleted) completer.complete(null);
+      return null;
     } on Object {
       await almacen.limpiar();
       await onSesionRevocada();

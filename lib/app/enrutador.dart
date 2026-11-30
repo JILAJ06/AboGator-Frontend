@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/servicios/servicio_enlaces.dart';
 import '../datos/modelos/examen.dart';
 import '../datos/sincronizacion/estado_sincronizacion.dart';
 import '../funciones/acceso/pantalla_inicio_sesion.dart';
@@ -34,6 +35,7 @@ import 'rutas.dart';
 final enrutadorProvider = Provider<GoRouter>((ref) {
   final enrutador = GoRouter(
     initialLocation: Rutas.splash,
+    redirect: (context, state) => parsearEnlaceProfundo(state.uri),
     routes: [
       GoRoute(path: Rutas.raiz, redirect: (context, state) => Rutas.splash),
       GoRoute(path: Rutas.splash, builder: (context, state) => const PantallaSplash()),

@@ -249,11 +249,12 @@ abstract final class MapeadoresApi {
     );
   }
 
-  static DecisionCrisis decisionCrisisDesdeDto(DecisionExamenDto dto) {
+  static DecisionCrisis decisionCrisisDesdeDto(DecisionExamenDto dto, {double? segundosRestantes}) {
     final t = dto.tarjeta;
     // Restar 2 s visuales de tolerancia de red como recomienda Sección 5.5,
     // con mínimo de 1 s.
-    final limiteVisual = (dto.segundosLimite - 2.0).clamp(1.0, 300.0);
+    final baseSegundos = segundosRestantes ?? dto.segundosLimite;
+    final limiteVisual = (baseSegundos - 2.0).clamp(1.0, 300.0);
     return DecisionCrisis(
       id: t.id,
       indice: dto.orden,
@@ -282,8 +283,8 @@ abstract final class MapeadoresApi {
       'primer_sprint' => 'shield-check',
       'racha_7' => 'flame',
       'sprint_perfecto' => 'trophy',
-      'modulo_aprobado' => 'award',
-      _ => dto.icono.isEmpty ? 'award' : dto.icono,
+      'modulo_aprobado' => 'trophy',
+      _ => dto.icono.isEmpty ? 'star' : dto.icono,
     };
     return Insignia(
       id: dto.clave,

@@ -457,6 +457,66 @@ class _DecisionState extends ConsumerState<_Decision> {
     }
   }
 
+  Future<void> _pausar() async {
+    try {
+      await _examen.pausar();
+    } on ExcepcionExamen catch (e) {
+      if (!mounted) return;
+      final mensaje = switch (e.motivo) {
+        MotivoExcepcionExamen.pausaAgotada =>
+          'Se agotó el tiempo máximo de pausa disponible en este examen.',
+        MotivoExcepcionExamen.sinConexion => Textos.necesitasConexionExamen,
+        _ => Textos.errorRespuestaExamen,
+      };
+      mostrarAviso(context, mensaje, clave: const ValueKey('error-pausa-examen'));
+    } on Object {
+      if (mounted) {
+        mostrarAviso(
+          context,
+          Textos.errorRespuestaExamen,
+          clave: const ValueKey('error-pausa-examen'),
+        );
+      }
+    }
+  }
+
+  Future<void> _reanudar() async {
+    final mensajero = ScaffoldMessenger.of(context);
+    final enrutador = GoRouter.of(context);
+    try {
+      await _examen.reanudar();
+    } on ExcepcionExamen catch (e) {
+      if (!mounted) return;
+      if (e.motivo == MotivoExcepcionExamen.pausaAgotada ||
+          e.motivo == MotivoExcepcionExamen.intentoCerrado) {
+        mostrarAvisoEn(
+          mensajero,
+          e.motivo == MotivoExcepcionExamen.pausaAgotada
+              ? 'Se agotó el tiempo máximo de pausa (15 min) y el examen cerró.'
+              : 'El intento del examen ya fue cerrado.',
+          clave: const ValueKey('error-pausa-agotada'),
+        );
+        enrutador.go(Rutas.mapaSprintsDe(widget.moduloId));
+        return;
+      }
+      mostrarAvisoEn(
+        mensajero,
+        e.motivo == MotivoExcepcionExamen.sinConexion
+            ? Textos.necesitasConexionExamen
+            : Textos.errorRespuestaExamen,
+        clave: const ValueKey('error-reanudar-examen'),
+      );
+    } on Object {
+      if (mounted) {
+        mostrarAvisoEn(
+          mensajero,
+          Textos.errorRespuestaExamen,
+          clave: const ValueKey('error-reanudar-examen'),
+        );
+      }
+    }
+  }
+
   Future<void> _salir() async {
     final salir = await DialogoConfirmacion.mostrar(
       context,
@@ -495,7 +555,7 @@ class _DecisionState extends ConsumerState<_Decision> {
     // con tiempo extendido (T-13; el atajo se anunciaba y no existía).
     if (evento.logicalKey == LogicalKeyboardKey.keyP && evento is KeyDownEvent) {
       if (!ref.read(ajustesProvider).tiempoExtendido) return KeyEventResult.ignored;
-      unawaited(_examen.pausar());
+      unawaited(_pausar());
       return KeyEventResult.handled;
     }
     return teclearMazo(mazo, evento);
@@ -670,7 +730,7 @@ class _DecisionState extends ConsumerState<_Decision> {
                   key: const ValueKey('boton-pausa'),
                   icono: IconosApp.pause,
                   etiqueta: Textos.pausar,
-                  alPresionar: _examen.pausar,
+                  alPresionar: _pausar,
                 ),
               ],
             ],
@@ -717,7 +777,7 @@ class _DecisionState extends ConsumerState<_Decision> {
                     paso: Textos.pasoCrisis(decision.indice, examen.total),
                     colorProgreso: context.tokens.accionSecundaria,
                     alSalir: _salir,
-                    alPausar: ajustes.tiempoExtendido ? _examen.pausar : null,
+                    alPausar: ajustes.tiempoExtendido ? _pausar : null,
                   ),
                   zonaTarjeta: zona,
                   altoMinimoZona: altoMinimoZona,
@@ -785,7 +845,7 @@ class _DecisionState extends ConsumerState<_Decision> {
               // Pausa: tapa todo (la tarjeta no se ve).
               if (enPausa)
                 Positioned.fill(
-                  child: _CapaPausa(alContinuar: _examen.reanudar, alSalir: _salir),
+                  child: _CapaPausa(alContinuar: _reanudar, alSalir: _salir),
                 ),
             ],
           ),

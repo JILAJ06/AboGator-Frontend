@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/enrutador.dart';
 import '../../app/rutas.dart';
 import '../../datos/modelos/usuario.dart';
 import '../../datos/repositorios/proveedores_repositorios.dart';
@@ -56,7 +57,12 @@ final flujoBienvenidaProvider = Provider<FlujoBienvenida>((ref) {
     autenticacion: ref.watch(repositorioAutenticacionProvider),
     alRestaurarSesion: (usuario) {
       ref.read(sesionProvider.notifier).iniciar(usuario);
-      unawaited(inicializarSesionAutenticada(ref));
+      unawaited(
+        inicializarSesionAutenticada(
+          ref,
+          alAbrirRuta: (ruta) => ref.read(enrutadorProvider).go(ruta),
+        ),
+      );
     },
   );
 });

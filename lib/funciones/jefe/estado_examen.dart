@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utilidades/cronometro.dart';
+import '../../datos/http/mapeadores_api.dart';
+import '../../datos/http/repositorio_examen_http.dart';
 import '../../datos/modelos/examen.dart';
 import '../../datos/modelos/resultado_examen.dart';
 import '../../datos/modelos/tarjeta.dart';
@@ -335,18 +337,55 @@ class ExamenNotifier extends Notifier<EstadoExamenJefe?> {
     if (s == null || intento == null) return;
     if (s.fase != FaseJefe.decision && s.fase != FaseJefe.replica) return;
     if (!ref.read(ajustesProvider).tiempoExtendido || s.enviando) return;
-    state = s.copyWith(fase: FaseJefe.pausa, faseAntesDePausa: s.fase);
-    await _repo.pausar(intento.id);
+    final faseAnterior = s.fase;
+    state = s.copyWith(fase: FaseJefe.pausa, faseAntesDePausa: faseAnterior);
+    try {
+      await _repo.pausar(intento.id);
+    } on Object {
+      final actual = state;
+      if (ref.mounted && actual != null && actual.fase == FaseJefe.pausa) {
+        state = actual.copyWith(fase: faseAnterior);
+      }
+      rethrow;
+    }
   }
 
+  /// Reanuda tras una pausa. En modo API real sincroniza `segundos_restantes`
+  /// desde `POST /v1/intentos/{id}/reanudar` y maneja `409 PAUSA_AGOTADA`.
   Future<void> reanudar() async {
     final s = state;
     final intento = s?.intento;
     if (s == null || intento == null || s.fase != FaseJefe.pausa) return;
-    await _repo.reanudar(intento.id);
-    final actual = state;
-    if (!ref.mounted || actual == null) return;
-    state = actual.copyWith(fase: actual.faseAntesDePausa ?? FaseJefe.decision);
+    final repo = _repo;
+    try {
+      if (repo is RepositorioExamenHttp) {
+        final detalle = await repo.reanudarConDetalle(intento.id);
+        final actual = state;
+        if (!ref.mounted || actual == null) return;
+        final faseDestino = actual.faseAntesDePausa ?? FaseJefe.decision;
+        final decisionActualizada = MapeadoresApi.decisionCrisisDesdeDto(
+          detalle.decision,
+          segundosRestantes: detalle.segundosRestantes,
+        );
+        state = actual.copyWith(
+          fase: faseDestino,
+          decision: decisionActualizada,
+          ronda: actual.ronda + 1,
+        );
+        return;
+      }
+      await repo.reanudar(intento.id);
+      final actual = state;
+      if (!ref.mounted || actual == null) return;
+      state = actual.copyWith(fase: actual.faseAntesDePausa ?? FaseJefe.decision);
+    } on ExcepcionExamen catch (e) {
+      if (e.motivo == MotivoExcepcionExamen.pausaAgotada ||
+          e.motivo == MotivoExcepcionExamen.intentoCerrado) {
+        state = null;
+        _refrescarVidas();
+      }
+      rethrow;
+    }
   }
 
   /// Registra el resultado del intento terminado (29 y 30) una sola vez y
