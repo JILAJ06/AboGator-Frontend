@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../datos/http/repositorio_apelaciones_http.dart';
 import '../../datos/modelos/apelacion.dart';
 import '../../datos/modelos/resultado_apelacion.dart';
 import '../../datos/modelos/tarjeta.dart';
@@ -80,15 +81,27 @@ class SesionApelacionesNotifier extends Notifier<SesionApelaciones?> {
     required Tarjeta tarjeta,
     required Veredicto veredicto,
   }) async {
-    final ganada = LogicaApelacion.gana(tarjeta, veredicto);
+    final repoApelaciones = ref.read(repositorioApelacionesProvider);
     final repoVidas = ref.read(repositorioVidasProvider);
-    final resultado = await ref
-        .read(repositorioApelacionesProvider)
-        .resolverApelacion(apelacion.id, ganada: ganada);
-    final antes = (await repoVidas.obtenerVidas()).cantidad;
-    final despues = ganada && antes < Vidas.maximo
-        ? (await repoVidas.recuperarVida()).cantidad
-        : antes;
+
+    final ResultadoApelacion resultado;
+    final int antes;
+    final int despues;
+
+    if (repoApelaciones is RepositorioApelacionesHttp) {
+      antes = (await repoVidas.obtenerVidas()).cantidad;
+      final juicio = await repoApelaciones.enviarJuicio(apelacion.id, veredicto: veredicto);
+      resultado = juicio.resultado;
+      despues = juicio.respuesta.vidas;
+    } else {
+      final ganada = LogicaApelacion.gana(tarjeta, veredicto);
+      resultado = await repoApelaciones.resolverApelacion(apelacion.id, ganada: ganada);
+      antes = (await repoVidas.obtenerVidas()).cantidad;
+      despues = ganada && antes < Vidas.maximo
+          ? (await repoVidas.recuperarVida()).cantidad
+          : antes;
+    }
+
     final s = state;
     if (!ref.mounted || s == null) return;
     state = SesionApelaciones(

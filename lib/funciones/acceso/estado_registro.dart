@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/enrutador.dart';
 import '../../datos/modelos/usuario.dart';
 import '../../datos/repositorios/proveedores_repositorios.dart';
 import '../../datos/repositorios/repositorio_autenticacion.dart';
+import 'bootstrap_sesion.dart';
 import 'estado_inicio_sesion.dart' show ResultadoEnvio;
 import 'sesion.dart';
 import 'validadores.dart';
@@ -111,6 +115,12 @@ class RegistroNotifier extends Notifier<EstadoRegistro> {
           );
       if (!ref.mounted) return const ResultadoEnvio.ignorado();
       ref.read(sesionProvider.notifier).iniciar(usuario);
+      unawaited(
+        inicializarSesionAutenticada(
+          ref,
+          alAbrirRuta: (ruta) => ref.read(enrutadorProvider).go(ruta),
+        ),
+      );
       state = state.copiar(enviando: false);
       return const ResultadoEnvio.exito();
     } on ExcepcionAutenticacion catch (e) {

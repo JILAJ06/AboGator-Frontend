@@ -35,8 +35,10 @@ import '../../core/adaptativo/clase_pantalla.dart';
 import '../../core/tema/efectos.dart';
 import '../../core/textos/textos.dart';
 import '../../core/utilidades/extensiones_contexto.dart';
+import '../../datos/http/repositorio_tarjetas_http.dart';
 import '../../datos/modelos/articulo_tienda.dart';
 import '../../datos/modelos/tarjeta.dart';
+import '../../datos/red/error_api.dart';
 import '../../datos/repositorios/proveedores_repositorios.dart';
 import '../../datos/sincronizacion/estado_sincronizacion.dart';
 import '../../datos/sincronizacion/servicio_conexion.dart';
@@ -72,6 +74,25 @@ class PantallaJuego extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final datos = ref.watch(datosJuegoProvider(sprintId));
+    if (datos.hasError &&
+        datos.error is ExcepcionApi &&
+        (datos.error! as ExcepcionApi).codigo == CodigoErrorApi.intentoEnCurso &&
+        (datos.error! as ExcepcionApi).intentoIdEnCurso != null) {
+      final intentoActivoId = (datos.error! as ExcepcionApi).intentoIdEnCurso!;
+      return Scaffold(
+        body: MensajePantalla(
+          texto: 'Ya tienes otro intento en curso. Abandónalo para empezar este sprint.',
+          textoBoton: 'Abandonar intento anterior',
+          alPresionar: () async {
+            final repo = ref.read(repositorioTarjetasProvider);
+            if (repo is RepositorioTarjetasHttp) {
+              await repo.abandonarIntento(intentoActivoId);
+            }
+            ref.invalidate(datosJuegoProvider(sprintId));
+          },
+        ),
+      );
+    }
     return Scaffold(
       body: VistaAsincrona(
         valor: datos,
@@ -148,8 +169,11 @@ class _JuegoState extends ConsumerState<_Juego> {
   }
 
   /// 10b · Lupa: gasta 1 y resalta las palabras trampa de [tarjeta].
-  void _usarLupa(Tarjeta tarjeta) {
-    if (_panelAbierto.value || !_juego.usarLupa(tarjeta)) return;
+  Future<void> _usarLupa(Tarjeta tarjeta) async {
+    if (_panelAbierto.value) return;
+    final esRemoto = ref.read(repositorioTarjetasProvider) is RepositorioTarjetasHttp;
+    final usada = esRemoto ? await _juego.usarLupaRemota(tarjeta) : _juego.usarLupa(tarjeta);
+    if (!usada || !mounted) return;
     final quedan = ref.read(juegoProvider(widget.sprintId)).cantidad(Comodin.lupaAuditor);
     _anunciar('${Textos.lupaActiva}. ${Textos.comodinQuedan(Textos.comodinLupa, quedan)}');
   }
@@ -160,8 +184,13 @@ class _JuegoState extends ConsumerState<_Juego> {
   Future<void> _usarAbogado(Tarjeta tarjeta) async {
     if (_panelAbierto.value) return;
     final antes = ref.read(juegoProvider(widget.sprintId)).cantidad(Comodin.abogadoSenior);
-    if (!_juego.consultarAbogado(tarjeta)) return;
-    final quedan = ref.read(juegoProvider(widget.sprintId)).cantidad(Comodin.abogadoSenior);
+    final esRemoto = ref.read(repositorioTarjetasProvider) is RepositorioTarjetasHttp;
+    final ok = esRemoto
+        ? await _juego.consultarAbogadoRemoto(tarjeta)
+        : _juego.consultarAbogado(tarjeta);
+    if (!ok || !mounted) return;
+    final estadoActual = ref.read(juegoProvider(widget.sprintId));
+    final quedan = estadoActual.cantidad(Comodin.abogadoSenior);
     if (quedan < antes) _anunciar(Textos.comodinQuedan(Textos.comodinAbogado, quedan));
     final alto = MediaQuery.sizeOf(context).height;
     await _mostrarPanel<void>(
@@ -170,8 +199,8 @@ class _JuegoState extends ConsumerState<_Juego> {
       constructor: (contexto) => ConstrainedBox(
         constraints: BoxConstraints(maxHeight: alto * 0.92),
         child: PanelAbogado(
-          traduccion: tarjeta.traduccionLegal ?? '',
-          normas: tarjeta.normas,
+          traduccion: estadoActual.traduccionAbogadoDe(tarjeta),
+          normas: estadoActual.normasAbogadoDe(tarjeta),
           alVolver: () => Navigator.of(contexto).pop(),
         ),
       ),
@@ -182,10 +211,13 @@ class _JuegoState extends ConsumerState<_Juego> {
     if (mounted && _focoAbogado.context != null) _focoAbogado.requestFocus();
   }
 
-  /// Amparo: arma o desarma (gratis); se gasta al absorber un error.
-  void _usarAmparo() {
+  /// Amparo: arma o desarma en mock; en API real activa el escudo en servidor.
+  Future<void> _usarAmparo() async {
     if (_panelAbierto.value) return;
-    _anunciar(_juego.alternarAmparo() ? Textos.amparoArmado : Textos.amparoDesarmado);
+    final esRemoto = ref.read(repositorioTarjetasProvider) is RepositorioTarjetasHttp;
+    final activo = esRemoto ? await _juego.activarAmparoRemoto() : _juego.alternarAmparo();
+    if (!mounted) return;
+    _anunciar(activo ? Textos.amparoArmado : Textos.amparoDesarmado);
   }
 
   JuegoNotifier get _juego => ref.read(juegoProvider(widget.sprintId).notifier);
@@ -354,7 +386,8 @@ class _JuegoState extends ConsumerState<_Juego> {
       builder: (context) => const _DialogoSalir(),
     );
     if (salir == true && mounted) {
-      PantallaJuego.volver(context, widget.datos.modulo?.id);
+      await _juego.abandonarSprint();
+      if (mounted) PantallaJuego.volver(context, widget.datos.modulo?.id);
     }
   }
 
@@ -421,7 +454,7 @@ class _JuegoState extends ConsumerState<_Juego> {
                 tarjeta.rol,
                 lupaUsada
                     ? '${tarjeta.texto} '
-                          '(${Textos.palabrasTrampaSemantica(tarjeta.palabrasTrampa)})'
+                          '(${Textos.palabrasTrampaSemantica(progreso.palabrasTrampaDe(tarjeta))})'
                     : tarjeta.texto,
               ),
               switch (tarjeta.tipo) {
@@ -450,7 +483,7 @@ class _JuegoState extends ConsumerState<_Juego> {
               tipo: tarjeta.tipo,
               alInspeccionar: inspeccionar,
               nodoFocoEvidencia: _focoEvidencia,
-              palabrasTrampa: lupaUsada ? tarjeta.palabrasTrampa : const [],
+              palabrasTrampa: lupaUsada ? progreso.palabrasTrampaDe(tarjeta) : const [],
             ),
           ),
         ),

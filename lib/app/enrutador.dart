@@ -41,6 +41,14 @@ final enrutadorProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Rutas.inicioSesion, builder: (context, state) => const PantallaInicioSesion()),
       GoRoute(path: Rutas.registro, builder: (context, state) => const PantallaRegistro()),
       // T-13b · 31 a 31e Recuperar contraseña (sin sesión).
+      // Alias de deep link: abogator://restablecer?token=... o /restablecer?token=...
+      GoRoute(
+        path: '/restablecer',
+        redirect: (context, state) {
+          final token = state.uri.queryParameters['token']?.trim() ?? '';
+          return token.isEmpty ? Rutas.recuperarCaducado : Rutas.recuperarNuevaCon(token);
+        },
+      ),
       GoRoute(
         path: Rutas.recuperar,
         builder: (context, state) => const PantallaRecuperar(),

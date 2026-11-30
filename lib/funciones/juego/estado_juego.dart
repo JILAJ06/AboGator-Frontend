@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utilidades/uuid.dart';
+import '../../datos/http/mapeadores_api.dart';
+import '../../datos/http/repositorio_tarjetas_http.dart';
 import '../../datos/modelos/apelacion.dart';
 import '../../datos/modelos/articulo_tienda.dart';
 import '../../datos/modelos/estado_startup.dart';
@@ -214,6 +216,8 @@ class EstadoJuego {
     this.comodines = const {},
     this.lupaUsada = const {},
     this.abogadoUsado = const {},
+    this.palabrasTrampaRemotas = const {},
+    this.notasAbogadoRemotas = const {},
   });
 
   /// Tarjeta actual. Avanza al **cerrar** el panel, no al lanzar la tarjeta.
@@ -258,6 +262,23 @@ class EstadoJuego {
   final Set<String> lupaUsada;
   final Set<String> abogadoUsado;
 
+  /// Efectos entregados por `POST /v1/intentos/{id}/comodines` en modo API real.
+  final Map<String, List<String>> palabrasTrampaRemotas;
+  final Map<String, String> notasAbogadoRemotas;
+
+  /// Palabras trampa efectivas para [t] (del servidor si se usó Lupa remota).
+  List<String> palabrasTrampaDe(Tarjeta t) => palabrasTrampaRemotas[t.id] ?? t.palabrasTrampa;
+
+  /// Traducción o nota legal efectiva para [t] (del servidor si se consultó Abogado remoto).
+  String traduccionAbogadoDe(Tarjeta t) => notasAbogadoRemotas[t.id] ?? t.traduccionLegal ?? '';
+
+  /// Normas aplicables efectivas para [t].
+  List<String> normasAbogadoDe(Tarjeta t) {
+    if (t.normas.isNotEmpty) return t.normas;
+    final nota = notasAbogadoRemotas[t.id];
+    return nota != null && nota.isNotEmpty ? [nota] : const [];
+  }
+
   /// Cuántos quedan de [comodin].
   int cantidad(Comodin comodin) => comodines[comodin] ?? 0;
 
@@ -285,6 +306,8 @@ class EstadoJuego {
     Map<Comodin, int>? comodines,
     Set<String>? lupaUsada,
     Set<String>? abogadoUsado,
+    Map<String, List<String>>? palabrasTrampaRemotas,
+    Map<String, String>? notasAbogadoRemotas,
   }) => EstadoJuego(
     indice: indice ?? this.indice,
     totalTarjetas: totalTarjetas,
@@ -305,6 +328,8 @@ class EstadoJuego {
     comodines: comodines ?? this.comodines,
     lupaUsada: lupaUsada ?? this.lupaUsada,
     abogadoUsado: abogadoUsado ?? this.abogadoUsado,
+    palabrasTrampaRemotas: palabrasTrampaRemotas ?? this.palabrasTrampaRemotas,
+    notasAbogadoRemotas: notasAbogadoRemotas ?? this.notasAbogadoRemotas,
   );
 }
 
@@ -318,10 +343,14 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
   JuegoNotifier(this.sprintId);
 
   final String sprintId;
+  DateTime _tarjetaMostradaEn = DateTime.now().toUtc();
+  RespuestaPendiente? _respuestaEsperandoMicro;
 
   @override
   EstadoJuego build() {
     ref.keepAlive();
+    _tarjetaMostradaEn = DateTime.now().toUtc();
+    _respuestaEsperandoMicro = null;
     final datos = ref.watch(datosJuegoProvider(sprintId)).value;
     final inicial = datos?.estadoStartup ?? const EstadoJuego().estadoStartup;
     return EstadoJuego(
@@ -347,18 +376,143 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
   }
 
   /// Resta 1 a [comodin] en la sesión y lo guarda en la tienda en el momento.
-  void _gastar(Comodin comodin) {
+  void _gastar(Comodin comodin, {String? tarjetaId}) {
     state = state.copiar(
       comodines: {...state.comodines, comodin: LogicaComodines.restar(state.cantidad(comodin))},
     );
+    final repoTarjetas = ref.read(repositorioTarjetasProvider);
+    if (repoTarjetas is RepositorioTarjetasHttp) {
+      final intentoId = repoTarjetas.intentoActivoDe(sprintId);
+      if (intentoId != null) {
+        final orden = tarjetaId == null ? null : repoTarjetas.ordenDeTarjeta(tarjetaId);
+        unawaited(_usarComodinEnServidor(repoTarjetas, intentoId, comodin, orden));
+        return;
+      }
+    }
     unawaited(ref.read(repositorioTiendaProvider).consumirComodin(comodin));
+  }
+
+  Future<void> _usarComodinEnServidor(
+    RepositorioTarjetasHttp repo,
+    String intentoId,
+    Comodin comodin,
+    int? orden,
+  ) async {
+    try {
+      await repo.usarComodin(intentoId: intentoId, comodin: comodin, tarjetaOrden: orden);
+    } on Object {
+      // Si el dispositivo está offline, el comodín ya se reflejó localmente.
+    }
+  }
+
+  /// Usa la Lupa en [tarjeta]: en modo API real llama `POST /v1/intentos/{id}/comodines`
+  /// y guarda `palabras_trampa` del servidor; en modo mock usa [usarLupa].
+  Future<bool> usarLupaRemota(Tarjeta tarjeta) async {
+    final repoTarjetas = ref.read(repositorioTarjetasProvider);
+    if (repoTarjetas is! RepositorioTarjetasHttp) return usarLupa(tarjeta);
+    if (!LogicaComodines.puedeUsarLupa(state, tarjeta)) return false;
+    final intentoId = repoTarjetas.intentoActivoDe(sprintId);
+    if (intentoId == null) return false;
+    try {
+      final res = await repoTarjetas.usarComodin(
+        intentoId: intentoId,
+        comodin: Comodin.lupaAuditor,
+        tarjetaOrden: repoTarjetas.ordenDeTarjeta(tarjeta.id),
+      );
+      if (!ref.mounted) return false;
+      state = state.copiar(
+        comodines: MapeadoresApi.comodinesDesdeInventario(res.inventario),
+        amparoActivo: res.amparoActivo,
+        lupaUsada: {...state.lupaUsada, tarjeta.id},
+        palabrasTrampaRemotas: {
+          ...state.palabrasTrampaRemotas,
+          tarjeta.id: List.unmodifiable(res.palabrasTrampa),
+        },
+      );
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Consulta al Abogado en [tarjeta]: en modo API real llama
+  /// `POST /v1/intentos/{id}/comodines` la primera vez y guarda `nota_abogado`;
+  /// reabrirlo en la misma tarjeta reutiliza la nota sin volver a cobrar.
+  Future<bool> consultarAbogadoRemoto(Tarjeta tarjeta) async {
+    final repoTarjetas = ref.read(repositorioTarjetasProvider);
+    if (repoTarjetas is! RepositorioTarjetasHttp) return consultarAbogado(tarjeta);
+    if (state.abogadoUsado.contains(tarjeta.id)) return state.panel == null;
+    if (!LogicaComodines.puedeUsarAbogado(state, tarjeta)) return false;
+    final intentoId = repoTarjetas.intentoActivoDe(sprintId);
+    if (intentoId == null) return false;
+    try {
+      final res = await repoTarjetas.usarComodin(
+        intentoId: intentoId,
+        comodin: Comodin.abogadoSenior,
+        tarjetaOrden: repoTarjetas.ordenDeTarjeta(tarjeta.id),
+      );
+      if (!ref.mounted) return false;
+      final nota = res.notaAbogado ?? '';
+      state = state.copiar(
+        comodines: MapeadoresApi.comodinesDesdeInventario(res.inventario),
+        amparoActivo: res.amparoActivo,
+        abogadoUsado: {...state.abogadoUsado, tarjeta.id},
+        notasAbogadoRemotas: {
+          ...state.notasAbogadoRemotas,
+          if (nota.isNotEmpty) tarjeta.id: nota,
+        },
+      );
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Activa el Amparo en modo API real (`POST /v1/intentos/{id}/comodines`);
+  /// en modo mock alterna localmente con [alternarAmparo].
+  Future<bool> activarAmparoRemoto() async {
+    final repoTarjetas = ref.read(repositorioTarjetasProvider);
+    if (repoTarjetas is! RepositorioTarjetasHttp) return alternarAmparo();
+    if (state.amparoActivo) return true;
+    if (state.cantidad(Comodin.amparo) <= 0) return false;
+    final intentoId = repoTarjetas.intentoActivoDe(sprintId);
+    if (intentoId == null) return false;
+    try {
+      final res = await repoTarjetas.usarComodin(
+        intentoId: intentoId,
+        comodin: Comodin.amparo,
+      );
+      if (!ref.mounted) return false;
+      state = state.copiar(
+        comodines: MapeadoresApi.comodinesDesdeInventario(res.inventario),
+        amparoActivo: res.amparoActivo,
+      );
+      return state.amparoActivo;
+    } on Object {
+      return state.amparoActivo;
+    }
+  }
+
+  /// Abandona el intento actual en el servidor (`POST /v1/intentos/{id}/abandonar`)
+  /// para evitar `409 INTENTO_EN_CURSO` al iniciar otro sprint o examen.
+  Future<void> abandonarSprint() async {
+    _respuestaEsperandoMicro = null;
+    final repoTarjetas = ref.read(repositorioTarjetasProvider);
+    if (repoTarjetas is! RepositorioTarjetasHttp) return;
+    final intentoId = repoTarjetas.intentoActivoDe(sprintId);
+    if (intentoId == null) return;
+    try {
+      await repoTarjetas.abandonarIntento(intentoId);
+    } on Object {
+      // Sin red: el paquete local igual se limpia en `abandonarIntento`.
+    }
   }
 
   /// Usa la Lupa en [tarjeta]: gasta 1 y marca la tarjeta. No hace nada (y
   /// devuelve `false`) si no se puede usar; ver [LogicaComodines.puedeUsarLupa].
   bool usarLupa(Tarjeta tarjeta) {
     if (!LogicaComodines.puedeUsarLupa(state, tarjeta)) return false;
-    _gastar(Comodin.lupaAuditor);
+    _gastar(Comodin.lupaAuditor, tarjetaId: tarjeta.id);
     state = state.copiar(lupaUsada: {...state.lupaUsada, tarjeta.id});
     return true;
   }
@@ -368,7 +522,7 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
   bool consultarAbogado(Tarjeta tarjeta) {
     if (state.abogadoUsado.contains(tarjeta.id)) return state.panel == null;
     if (!LogicaComodines.puedeUsarAbogado(state, tarjeta)) return false;
-    _gastar(Comodin.abogadoSenior);
+    _gastar(Comodin.abogadoSenior, tarjetaId: tarjeta.id);
     state = state.copiar(abogadoUsado: {...state.abogadoUsado, tarjeta.id});
     return true;
   }
@@ -416,23 +570,37 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
     // Offline-first: la respuesta se guarda en la cola del dispositivo con un
     // UUID del cliente y se sincroniza después. La calificación, el panel y el
     // avance no esperan a la red.
-    unawaited(
-      ref
-          .read(respuestasPendientesProvider.notifier)
-          .agregar(
-            RespuestaPendiente(
-              id: generarUuidV4(),
-              sprintId: sprintId,
-              tarjetaId: tarjeta.id,
-              veredicto: veredicto,
-              justificacion: justificacion,
-              evidenciaCorrecta: state.evidenciaMarcada[tarjeta.id],
-              respondidaEn: DateTime.now().toUtc(),
-            ),
-          ),
-    );
+    final ahora = DateTime.now().toUtc();
+    final seg = (ahora.difference(_tarjetaMostradaEn).inMilliseconds / 1000.0).clamp(0.0, 999.99);
+    final repoTarjetas = ref.read(repositorioTarjetasProvider);
+    final esRemoto = repoTarjetas is RepositorioTarjetasHttp;
+    final intentoId = esRemoto ? repoTarjetas.intentoActivoDe(sprintId) : null;
+    final justificacionId = esRemoto && justificacion != null
+        ? tarjeta.justificacion?.idDeOpcion(justificacion) ?? (justificacion + 1)
+        : justificacion;
     final conPregunta =
         !bonus && resultado.tipo == TipoVeredicto.correcto && tarjeta.microPregunta != null;
+
+    final pendiente = RespuestaPendiente(
+      id: generarUuidV4(),
+      sprintId: sprintId,
+      tarjetaId: tarjeta.id,
+      veredicto: veredicto,
+      intentoId: intentoId,
+      segundos: double.parse(seg.toStringAsFixed(2)),
+      lineasSubrayadas: state.lineasMarcadas[tarjeta.id],
+      justificacion: justificacionId,
+      evidenciaCorrecta: state.evidenciaMarcada[tarjeta.id],
+      respondidaEn: ahora,
+    );
+
+    if (esRemoto && conPregunta) {
+      // En modo API real esperamos la elección de micro-pregunta para incluir
+      // `por_que_opcion_id` en el payload hacia `/v1/sync/respuestas`.
+      _respuestaEsperandoMicro = pendiente;
+    } else {
+      unawaited(ref.read(respuestasPendientesProvider.notifier).agregar(pendiente));
+    }
     state = state.copiar(
       respuestas: [
         ...state.respuestas,
@@ -459,9 +627,19 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
             : FasePanel.explicacion,
       ),
     );
-    // El Amparo se gasta cuando absorbe el error, no al armarlo.
-    if (resultado.tipo == TipoVeredicto.amparo) _gastar(Comodin.amparo);
+    // En modo API real el Amparo ya se consumió al activarlo; en mock se gasta aquí.
+    if (resultado.tipo == TipoVeredicto.amparo && !esRemoto) _gastar(Comodin.amparo);
     return resultado;
+  }
+
+  void _encolarMicroPendiente({int? porQueOpcionId}) {
+    final borrador = _respuestaEsperandoMicro;
+    if (borrador == null) return;
+    _respuestaEsperandoMicro = null;
+    final lista = porQueOpcionId == null
+        ? borrador
+        : borrador.copiar(porQueOpcionId: porQueOpcionId);
+    unawaited(ref.read(respuestasPendientesProvider.notifier).agregar(lista));
   }
 
   /// Responde la micro-pregunta: si acierta, +5 XP y pasa a Bonus; si no, a
@@ -470,6 +648,7 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
     final panel = state.panel;
     final pregunta = panel?.tarjeta.microPregunta;
     if (panel == null || pregunta == null || panel.fase != FasePanel.microPregunta) return;
+    _encolarMicroPendiente(porQueOpcionId: pregunta.idDeOpcion(opcion));
     if (!LogicaVeredicto.aciertaMicroPregunta(pregunta, opcion)) {
       saltarBonus();
       return;
@@ -495,6 +674,7 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
   void saltarBonus() {
     final panel = state.panel;
     if (panel == null || panel.fase != FasePanel.microPregunta) return;
+    _encolarMicroPendiente();
     state = state.copiar(
       panel: () => PanelPendiente(
         tarjeta: panel.tarjeta,
@@ -507,12 +687,14 @@ class JuegoNotifier extends Notifier<EstadoJuego> {
   /// Cierra el panel y dice qué sigue. Solo con [DestinoVeredicto.siguiente]
   /// avanza a la siguiente tarjeta.
   DestinoVeredicto cerrarPanel({required int totalTarjetas}) {
+    _encolarMicroPendiente();
     final destino = LogicaVeredicto.destino(
       estado: state.estadoStartup,
       vidas: state.vidas,
       esUltima: state.indice + 1 >= totalTarjetas,
     );
     final sigue = destino == DestinoVeredicto.siguiente;
+    if (sigue) _tarjetaMostradaEn = DateTime.now().toUtc();
     state = state.copiar(
       panel: () => null,
       indice: sigue ? state.indice + 1 : state.indice,

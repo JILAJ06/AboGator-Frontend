@@ -21,6 +21,7 @@ import '../../core/textos/textos.dart';
 import '../../core/utilidades/extensiones_contexto.dart';
 import '../../datos/modelos/modulo.dart';
 import '../../datos/modelos/usuario.dart';
+import '../../datos/red/dtos_api.dart';
 import '../acceso/sesion.dart';
 import 'estado_inicio.dart';
 import 'logica_inicio.dart';
@@ -79,11 +80,11 @@ TarjetaHeroeStartup _tarjetaHeroe(
   alContinuar: () => context.go(Rutas.introSprintDe(actual.modulo.id, actual.sprint.id)),
 );
 
-TarjetaRetoDiario _retoDiario(Usuario usuario) => TarjetaRetoDiario(
-  titulo: Textos.retoTitulo,
-  subtitulo: Textos.retoSubtitulo(usuario.racha, RetoDiario.monedas),
-  actual: RetoDiario.actual,
-  total: RetoDiario.total,
+TarjetaRetoDiario _retoDiario(Usuario usuario, RetoDiarioDto? reto) => TarjetaRetoDiario(
+  titulo: reto?.descripcion ?? Textos.retoTitulo,
+  subtitulo: Textos.retoSubtitulo(usuario.racha, reto?.recompensaMonedas ?? RetoDiario.monedas),
+  actual: reto?.avance ?? RetoDiario.actual,
+  total: reto?.meta ?? RetoDiario.total,
 );
 
 TarjetaModulo _tarjetaModulo(BuildContext context, Modulo modulo) => TarjetaModulo(
@@ -137,7 +138,7 @@ class _Contenido extends StatelessWidget {
                 const SizedBox(height: 22),
                 if (actual != null) _tarjetaHeroe(context, actual),
                 const SizedBox(height: 14),
-                _retoDiario(usuario),
+                _retoDiario(usuario, datos.retoDiario),
                 const SizedBox(height: 18),
                 const _TituloRuta(),
                 const SizedBox(height: 10),
@@ -211,7 +212,7 @@ class _ContenidoTablet extends ConsumerWidget {
     );
 
     final derechaArriba = <Widget>[
-      _retoDiario(usuario),
+      _retoDiario(usuario, datos.retoDiario),
       const SizedBox(height: 20),
       TarjetaSemana(racha: usuario.racha, precision: precision, monedas: datos.monedas),
       const SizedBox(height: 16),

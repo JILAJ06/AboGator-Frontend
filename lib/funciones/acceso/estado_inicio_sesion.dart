@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/enrutador.dart';
 import '../../datos/repositorios/proveedores_repositorios.dart';
 import '../../datos/repositorios/repositorio_autenticacion.dart';
+import 'bootstrap_sesion.dart';
 import 'sesion.dart';
 import 'validadores.dart';
 
@@ -74,6 +78,12 @@ class InicioSesionNotifier extends Notifier<EstadoInicioSesion> {
           .iniciarSesion(correo: correo.trim(), contrasena: contrasena);
       if (!ref.mounted) return const ResultadoEnvio.ignorado();
       ref.read(sesionProvider.notifier).iniciar(usuario);
+      unawaited(
+        inicializarSesionAutenticada(
+          ref,
+          alAbrirRuta: (ruta) => ref.read(enrutadorProvider).go(ruta),
+        ),
+      );
       state = const EstadoInicioSesion();
       return const ResultadoEnvio.exito();
     } on ExcepcionAutenticacion catch (e) {

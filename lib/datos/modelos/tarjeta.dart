@@ -59,6 +59,7 @@ class MicroPregunta {
     required this.enunciado,
     required this.opciones,
     required this.indiceCorrecto,
+    this.idsOpciones = const [],
   });
 
   /// Por ejemplo "¿por qué es ilegal?" (el panel antepone "Bonus +5 XP: ").
@@ -67,6 +68,13 @@ class MicroPregunta {
   /// 2 o 3 opciones.
   final List<String> opciones;
   final int indiceCorrecto;
+
+  /// IDs reales de cada opción en el backend (`por_que_opcion_id`).
+  final List<int> idsOpciones;
+
+  /// Traduce un índice de UI (`0..N-1`) al `id` que espera el backend.
+  int idDeOpcion(int indice) =>
+      indice >= 0 && indice < idsOpciones.length ? idsOpciones[indice] : indice + 1;
 }
 
 /// Fragmento de código o registro que se inspecciona en una tarjeta con
@@ -99,11 +107,22 @@ class EvidenciaTarjeta {
 /// Justificación que se elige tras dictar el veredicto en una tarjeta de
 /// dilema (panel 18). Las opciones están escritas para el veredicto correcto.
 class Justificacion {
-  const Justificacion({required this.opciones, required this.indiceCorrecto});
+  const Justificacion({
+    required this.opciones,
+    required this.indiceCorrecto,
+    this.idsOpciones = const [],
+  });
 
-  /// 3 opciones.
+  /// 2 o 3 opciones.
   final List<String> opciones;
   final int indiceCorrecto;
+
+  /// IDs reales de cada opción en el backend (`justificacion_opcion_id`).
+  final List<int> idsOpciones;
+
+  /// Traduce un índice de UI (`0..N-1`) al `id` que espera el backend.
+  int idDeOpcion(int indice) =>
+      indice >= 0 && indice < idsOpciones.length ? idsOpciones[indice] : indice + 1;
 }
 
 /// Caso práctico que el usuario lee y decide.
@@ -131,6 +150,7 @@ class Tarjeta {
     this.tema,
     this.explicacionFallo,
     this.explicacionParcial,
+    this.comodinesRemotos = false,
   });
 
   final String id;
@@ -201,9 +221,14 @@ class Tarjeta {
     return '${texto.substring(0, largoTitulo - 1).trimRight()}…';
   }
 
-  /// La Lupa solo sirve si hay palabras trampa.
-  bool get aplicaLupa => palabrasTrampa.isNotEmpty;
+  /// Si los efectos de Lupa y Abogado los entrega el servidor al activarlos
+  /// (`POST /v1/intentos/{id}/comodines`) y no vienen precargados en la tarjeta.
+  final bool comodinesRemotos;
 
-  /// El Abogado solo sirve con traducción y al menos una norma.
-  bool get aplicaAbogado => (traduccionLegal?.isNotEmpty ?? false) && normas.isNotEmpty;
+  /// La Lupa solo sirve si hay palabras trampa o si el servidor las entrega al usarla.
+  bool get aplicaLupa => comodinesRemotos || palabrasTrampa.isNotEmpty;
+
+  /// El Abogado solo sirve con traducción y al menos una norma, o bajo demanda del servidor.
+  bool get aplicaAbogado =>
+      comodinesRemotos || ((traduccionLegal?.isNotEmpty ?? false) && normas.isNotEmpty);
 }
