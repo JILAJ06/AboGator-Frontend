@@ -41,7 +41,6 @@ class ClienteApi {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
-        responseType: ResponseType.json,
       ),
     );
     if (adaptador != null) {
