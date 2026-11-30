@@ -97,9 +97,7 @@ class SesionApelacionesNotifier extends Notifier<SesionApelaciones?> {
       final ganada = LogicaApelacion.gana(tarjeta, veredicto);
       resultado = await repoApelaciones.resolverApelacion(apelacion.id, ganada: ganada);
       antes = (await repoVidas.obtenerVidas()).cantidad;
-      despues = ganada && antes < Vidas.maximo
-          ? (await repoVidas.recuperarVida()).cantidad
-          : antes;
+      despues = ganada && antes < Vidas.maximo ? (await repoVidas.recuperarVida()).cantidad : antes;
     }
 
     final s = state;

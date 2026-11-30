@@ -33,9 +33,7 @@ Future<void> inicializarSesionAutenticada(
     }());
   }
 
-  tareas.add(
-    ref.read(servicioPushProvider).inicializarTrasLogin(alAbrirRuta: alAbrirRuta),
-  );
+  tareas.add(ref.read(servicioPushProvider).inicializarTrasLogin(alAbrirRuta: alAbrirRuta));
   tareas.add(ref.read(respuestasPendientesProvider.notifier).sincronizar());
   tareas.add(() async {
     try {

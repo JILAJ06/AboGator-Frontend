@@ -14,13 +14,7 @@ import 'repositorio_tarjetas_http.dart';
 /// - `GET /v1/apelaciones/{id}` (solo apelaciones vencidas)
 /// - `POST /v1/apelaciones/{id}/juicios` (idempotente con UUID v4)
 class RepositorioApelacionesHttp implements RepositorioApelaciones {
-  RepositorioApelacionesHttp({
-    required ApiAbogator api,
-    RepositorioTarjetasHttp? tarjetasCache,
-    DateTime Function()? ahora,
-  }) : _api = api,
-       _tarjetasCache = tarjetasCache,
-       _ahora = ahora;
+  RepositorioApelacionesHttp({required this._api, this._tarjetasCache, this._ahora});
 
   final ApiAbogator _api;
   final RepositorioTarjetasHttp? _tarjetasCache;
@@ -98,9 +92,7 @@ class RepositorioApelacionesHttp implements RepositorioApelaciones {
     final ganada = resp.resultado == 'correcto';
     final dominada = resp.estado == 'ganada';
     final ahora = (_ahora?.call() ?? DateTime.now()).toUtc();
-    final diasParaVolver = resp.proximaRevision == null
-        ? null
-        : resp.proximaRevision!.difference(ahora).inDays.clamp(1, 30);
+    final diasParaVolver = resp.proximaRevision?.difference(ahora).inDays.clamp(1, 30);
 
     return (
       resultado: ResultadoApelacion(
@@ -119,10 +111,7 @@ class RepositorioApelacionesHttp implements RepositorioApelaciones {
   }
 
   @override
-  Future<ResultadoApelacion> resolverApelacion(
-    String apelacionId, {
-    required bool ganada,
-  }) async {
+  Future<ResultadoApelacion> resolverApelacion(String apelacionId, {required bool ganada}) async {
     // Respaldo de compatibilidad si algún flujo llama la firma heredada;
     // el flujo principal usa [enviarJuicio] con el veredicto elegido.
     final veredicto = ganada ? Veredicto.ilegal : Veredicto.legal;

@@ -75,10 +75,7 @@ void main() {
         parsearEnlaceProfundo(Uri.parse('abogator://restablecer?token=tok_123')),
         Rutas.recuperarNuevaCon('tok_123'),
       );
-      expect(
-        parsearEnlaceProfundo(Uri.parse('abogator://restablecer')),
-        Rutas.recuperarCaducado,
-      );
+      expect(parsearEnlaceProfundo(Uri.parse('abogator://restablecer')), Rutas.recuperarCaducado);
       expect(
         parsearEnlaceProfundo(Uri.parse('https://app.abogator.mx/restablecer?token=web_9')),
         Rutas.recuperarNuevaCon('web_9'),
@@ -103,87 +100,87 @@ void main() {
       controlador.add(Uri.parse('abogator://restablecer?token=live_2'));
       await Future<void>.delayed(Duration.zero);
 
-      expect(rutas, [
-        Rutas.recuperarNuevaCon('init_1'),
-        Rutas.recuperarNuevaCon('live_2'),
-      ]);
+      expect(rutas, [Rutas.recuperarNuevaCon('init_1'), Rutas.recuperarNuevaCon('live_2')]);
     });
 
-    test('registro envía exactamente 2 consentimientos y restablecer mapea 400 a caducado', () async {
-      Map<String, dynamic>? bodyRegistro;
-      final cliente = crearCliente(
-        _AdaptadorMock((o) async {
-          if (o.path == '/auth/registro') {
-            bodyRegistro = o.data as Map<String, dynamic>;
-            return (
-              status: 201,
-              body: {'access_token': 'a1', 'refresh_token': 'r1', 'token_type': 'bearer'},
-            );
-          }
-          if (o.path == '/me') {
-            return (
-              status: 200,
-              body: {
-                'id': 'u-1',
-                'nombre': 'Ana',
-                'correo': 'ana@ejemplo.com',
-                'perfil': 'desarrollador',
-                'rol': 'jugador',
-                'estado_cuenta': 'activo',
-                'zona_horaria': 'America/Mexico_City',
-                'nivel': 1,
-                'xp': 0,
-                'monedas': 0,
-                'racha_actual': 0,
-                'racha_maxima': 0,
-                'creado_en': '2026-11-29T06:00:00Z',
-              },
-            );
-          }
-          if (o.path == '/auth/restablecer') {
-            return (
-              status: 400,
-              body: {
-                'error': {
-                  'codigo': 'PETICION_INVALIDA',
-                  'mensaje': 'Token vencido',
-                  'detalle': null,
-                  'request_id': 'req_1',
+    test(
+      'registro envía exactamente 2 consentimientos y restablecer mapea 400 a caducado',
+      () async {
+        Map<String, dynamic>? bodyRegistro;
+        final cliente = crearCliente(
+          _AdaptadorMock((o) async {
+            if (o.path == '/auth/registro') {
+              bodyRegistro = o.data as Map<String, dynamic>;
+              return (
+                status: 201,
+                body: {'access_token': 'a1', 'refresh_token': 'r1', 'token_type': 'bearer'},
+              );
+            }
+            if (o.path == '/me') {
+              return (
+                status: 200,
+                body: {
+                  'id': 'u-1',
+                  'nombre': 'Ana',
+                  'correo': 'ana@ejemplo.com',
+                  'perfil': 'desarrollador',
+                  'rol': 'jugador',
+                  'estado_cuenta': 'activo',
+                  'zona_horaria': 'America/Mexico_City',
+                  'nivel': 1,
+                  'xp': 0,
+                  'monedas': 0,
+                  'racha_actual': 0,
+                  'racha_maxima': 0,
+                  'creado_en': '2026-11-29T06:00:00Z',
                 },
-              },
-            );
-          }
-          return (status: 404, body: null);
-        }),
-        almacen: AlmacenTokensEnMemoria(),
-      );
-      addTearDown(cliente.cerrar);
+              );
+            }
+            if (o.path == '/auth/restablecer') {
+              return (
+                status: 400,
+                body: {
+                  'error': {
+                    'codigo': 'PETICION_INVALIDA',
+                    'mensaje': 'Token vencido',
+                    'detalle': null,
+                    'request_id': 'req_1',
+                  },
+                },
+              );
+            }
+            return (status: 404, body: null);
+          }),
+          almacen: AlmacenTokensEnMemoria(),
+        );
+        addTearDown(cliente.cerrar);
 
-      final repo = RepositorioAutenticacionHttp(
-        api: ApiAbogator(cliente),
-        almacenTokens: cliente.almacen,
-        configuracion: cfg,
-      );
+        final repo = RepositorioAutenticacionHttp(
+          api: ApiAbogator(cliente),
+          almacenTokens: cliente.almacen,
+          configuracion: cfg,
+        );
 
-      final usuario = await repo.registrar(
-        nombre: 'Ana',
-        correo: 'ana@ejemplo.com',
-        contrasena: 'Password1',
-        perfil: PerfilUsuario.desarrollador,
-        aceptaAvisoPrivacidad: true,
-        aceptaTerminos: true,
-      );
-      expect(usuario.nombre, 'Ana');
-      expect(bodyRegistro?['consentimientos'], [
-        {'documento': 'aviso_privacidad', 'version': 'v0-prueba'},
-        {'documento': 'terminos', 'version': 'v0-prueba'},
-      ]);
+        final usuario = await repo.registrar(
+          nombre: 'Ana',
+          correo: 'ana@ejemplo.com',
+          contrasena: 'Password1',
+          perfil: PerfilUsuario.desarrollador,
+          aceptaAvisoPrivacidad: true,
+          aceptaTerminos: true,
+        );
+        expect(usuario.nombre, 'Ana');
+        expect(bodyRegistro?['consentimientos'], [
+          {'documento': 'aviso_privacidad', 'version': 'v0-prueba'},
+          {'documento': 'terminos', 'version': 'v0-prueba'},
+        ]);
 
-      await expectLater(
-        () => repo.restablecer(token: 'vencido', nueva: 'Password2'),
-        throwsA(isA<ExcepcionEnlaceCaducado>()),
-      );
-    });
+        await expectLater(
+          () => repo.restablecer(token: 'vencido', nueva: 'Password2'),
+          throwsA(isA<ExcepcionEnlaceCaducado>()),
+        );
+      },
+    );
   });
 
   group('Examen Final Online (RepositorioExamenHttp)', () {
@@ -246,7 +243,12 @@ void main() {
                 'veredicto_correcto': 'ilegal',
                 'explicacion': 'Correcto',
                 'impacto': {'presupuesto': 0, 'reputacion': 0, 'velocidad': 0, 'riesgo_legal': 0},
-                'indicadores': {'presupuesto': 70, 'reputacion': 60, 'velocidad': 50, 'riesgo_legal': 25},
+                'indicadores': {
+                  'presupuesto': 70,
+                  'reputacion': 60,
+                  'velocidad': 50,
+                  'riesgo_legal': 25,
+                },
                 'recompensa': {'xp': 10, 'monedas': 0, 'bonos': <String>[]},
                 'vidas': 5,
                 'amparo_usado': false,
@@ -279,7 +281,12 @@ void main() {
                   'estrellas': 3,
                   'xp_acreditada': 100,
                   'monedas_acreditadas': 60,
-                  'indicadores': {'presupuesto': 70, 'reputacion': 60, 'velocidad': 50, 'riesgo_legal': 25},
+                  'indicadores': {
+                    'presupuesto': 70,
+                    'reputacion': 60,
+                    'velocidad': 50,
+                    'riesgo_legal': 25,
+                  },
                   'insignias_nuevas': ['modulo_aprobado'],
                 },
               },
@@ -325,98 +332,103 @@ void main() {
   });
 
   group('Sincronización por lotes (POST /v1/sync/respuestas)', () {
-    test('divide >50 respuestas en lotes de 50, acota segundos a 999.99 y limpia paquetes cerrados', () async {
-      final tamanosLote = <int>[];
-      double? maxSegundosEnviado;
-      final almacen = AlmacenPaquetesEnMemoria();
-      await almacen.guardar(
-        PaqueteSprintLocal(
-          intentoId: 'int-1',
-          sprintId: '1',
-          claveIntento: 'abc',
-          vidas: 5,
-          indicadores: const IndicadoresApiDto(
-            presupuesto: 70,
-            reputacion: 60,
-            velocidad: 50,
-            riesgoLegal: 25,
+    test(
+      'divide >50 respuestas en lotes de 50, acota segundos a 999.99 y limpia paquetes cerrados',
+      () async {
+        final tamanosLote = <int>[];
+        double? maxSegundosEnviado;
+        final almacen = AlmacenPaquetesEnMemoria();
+        await almacen.guardar(
+          PaqueteSprintLocal(
+            intentoId: 'int-1',
+            sprintId: '1',
+            claveIntento: 'abc',
+            vidas: 5,
+            indicadores: const IndicadoresApiDto(
+              presupuesto: 70,
+              reputacion: 60,
+              velocidad: 50,
+              riesgoLegal: 25,
+            ),
+            tarjetas: const [],
+            iniciadoEn: DateTime.utc(2026, 11, 29),
           ),
-          tarjetas: const [],
-          iniciadoEn: DateTime.utc(2026, 11, 29),
-        ),
-      );
+        );
 
-      final cliente = crearCliente(
-        _AdaptadorMock((o) async {
-          if (o.path == '/sync/respuestas') {
-            final lista = (o.data as Map<String, dynamic>)['respuestas'] as List<dynamic>;
-            tamanosLote.add(lista.length);
-            for (final item in lista) {
-              final s = ((item as Map<String, dynamic>)['segundos'] as num).toDouble();
-              if (maxSegundosEnviado == null || s > maxSegundosEnviado!) {
-                maxSegundosEnviado = s;
+        final cliente = crearCliente(
+          _AdaptadorMock((o) async {
+            if (o.path == '/sync/respuestas') {
+              final lista = (o.data as Map<String, dynamic>)['respuestas'] as List<dynamic>;
+              tamanosLote.add(lista.length);
+              for (final item in lista) {
+                final s = ((item as Map<String, dynamic>)['segundos'] as num).toDouble();
+                if (maxSegundosEnviado == null || s > maxSegundosEnviado!) {
+                  maxSegundosEnviado = s;
+                }
               }
-            }
-            return (
-              status: 200,
-              body: {
-                'resultados': [
-                  for (final item in lista)
-                    {
-                      'id': (item as Map<String, dynamic>)['id'],
-                      'estado': 'aplicada',
-                      'resultado': 'correcto',
-                      'motivo': null,
-                    },
-                ],
-                'jugador': {
-                  'vidas': 5,
-                  'monedas': 60,
-                  'xp': 120,
-                  'nivel': 2,
-                  'racha_actual': 1,
-                  'amparo_activo': false,
-                },
-                'intentos': [
-                  {
-                    'id': 'int-1',
-                    'estado': 'completado',
-                    'indicadores': {'presupuesto': 70, 'reputacion': 60, 'velocidad': 50, 'riesgo_legal': 25},
-                    'cierre': null,
+              return (
+                status: 200,
+                body: {
+                  'resultados': [
+                    for (final item in lista)
+                      {
+                        'id': (item as Map<String, dynamic>)['id'],
+                        'estado': 'aplicada',
+                        'resultado': 'correcto',
+                        'motivo': null,
+                      },
+                  ],
+                  'jugador': {
+                    'vidas': 5,
+                    'monedas': 60,
+                    'xp': 120,
+                    'nivel': 2,
+                    'racha_actual': 1,
+                    'amparo_activo': false,
                   },
-                ],
-              },
-            );
-          }
-          return (status: 404, body: null);
-        }),
-      );
-      addTearDown(cliente.cerrar);
+                  'intentos': [
+                    {
+                      'id': 'int-1',
+                      'estado': 'completado',
+                      'indicadores': {
+                        'presupuesto': 70,
+                        'reputacion': 60,
+                        'velocidad': 50,
+                        'riesgo_legal': 25,
+                      },
+                      'cierre': null,
+                    },
+                  ],
+                },
+              );
+            }
+            return (status: 404, body: null);
+          }),
+        );
+        addTearDown(cliente.cerrar);
 
-      final repo = RepositorioRespuestasHttp(
-        api: ApiAbogator(cliente),
-        almacenPaquetes: almacen,
-      );
+        final repo = RepositorioRespuestasHttp(api: ApiAbogator(cliente), almacenPaquetes: almacen);
 
-      final pendientes = List.generate(
-        55,
-        (i) => RespuestaPendiente(
-          id: 'resp-$i',
-          sprintId: '1',
-          tarjetaId: 'tar-$i',
-          veredicto: Veredicto.ilegal,
-          intentoId: 'int-1',
-          segundos: 1500.0,
-          respondidaEn: DateTime.utc(2026, 11, 29, 6, 0, i),
-        ),
-      );
+        final pendientes = List.generate(
+          55,
+          (i) => RespuestaPendiente(
+            id: 'resp-$i',
+            sprintId: '1',
+            tarjetaId: 'tar-$i',
+            veredicto: Veredicto.ilegal,
+            intentoId: 'int-1',
+            segundos: 1500.0,
+            respondidaEn: DateTime.utc(2026, 11, 29, 6, 0, i),
+          ),
+        );
 
-      final aceptados = await repo.enviarRespuestas(pendientes);
-      expect(tamanosLote, [50, 5]);
-      expect(maxSegundosEnviado, 999.99);
-      expect(aceptados, hasLength(55));
-      expect(await almacen.obtenerPorIntento('int-1'), isNull);
-    });
+        final aceptados = await repo.enviarRespuestas(pendientes);
+        expect(tamanosLote, [50, 5]);
+        expect(maxSegundosEnviado, 999.99);
+        expect(aceptados, hasLength(55));
+        expect(await almacen.obtenerPorIntento('int-1'), isNull);
+      },
+    );
   });
 
   group('Firebase Push (ServicioPushFirebase)', () {
@@ -429,10 +441,7 @@ void main() {
         _AdaptadorMock((o) async {
           if (o.path == '/me/dispositivos') {
             registrados.add(o.data as Map<String, dynamic>);
-            return (
-              status: 201,
-              body: {'id': 'disp-1', 'plataforma': 'android', 'activo': true},
-            );
+            return (status: 201, body: {'id': 'disp-1', 'plataforma': 'android', 'activo': true});
           }
           return (status: 404, body: null);
         }),
@@ -509,96 +518,99 @@ void main() {
       expect(tarjeta.microPregunta?.idDeOpcion(1), 20);
     });
 
-    test('409 INTENTO_EN_CURSO de otro sprint propaga ExcepcionApi y abandonarIntento lo cierra', () async {
-      var abandonado = false;
-      final cliente = crearCliente(
-        _AdaptadorMock((o) async {
-          if (o.path == '/sprints/2/intentos') {
-            return (
-              status: 409,
-              body: {
-                'error': {
-                  'codigo': 'INTENTO_EN_CURSO',
-                  'mensaje': 'Ya tienes un intento en curso.',
-                  'detalle': {'intento_id': 'int-otro'},
-                  'request_id': 'req_409',
+    test(
+      '409 INTENTO_EN_CURSO de otro sprint propaga ExcepcionApi y abandonarIntento lo cierra',
+      () async {
+        var abandonado = false;
+        final cliente = crearCliente(
+          _AdaptadorMock((o) async {
+            if (o.path == '/sprints/2/intentos') {
+              return (
+                status: 409,
+                body: {
+                  'error': {
+                    'codigo': 'INTENTO_EN_CURSO',
+                    'mensaje': 'Ya tienes un intento en curso.',
+                    'detalle': {'intento_id': 'int-otro'},
+                    'request_id': 'req_409',
+                  },
                 },
-              },
-            );
-          }
-          if (o.path == '/intentos/int-otro') {
-            return (
-              status: 200,
-              body: {
-                'id': 'int-otro',
-                'sprint_id': 1,
-                'tipo': 'sprint',
-                'estado': 'en_curso',
-                'vidas': 5,
-                'indicadores': {
-                  'presupuesto': 70,
-                  'reputacion': 60,
-                  'velocidad': 50,
-                  'riesgo_legal': 25,
+              );
+            }
+            if (o.path == '/intentos/int-otro') {
+              return (
+                status: 200,
+                body: {
+                  'id': 'int-otro',
+                  'sprint_id': 1,
+                  'tipo': 'sprint',
+                  'estado': 'en_curso',
+                  'vidas': 5,
+                  'indicadores': {
+                    'presupuesto': 70,
+                    'reputacion': 60,
+                    'velocidad': 50,
+                    'riesgo_legal': 25,
+                  },
+                  'respuestas_completadas': 2,
+                  'total_tarjetas': 10,
+                  'xp_ganada': 20,
+                  'monedas_ganadas': 10,
+                  'clave_intento': 'abc',
                 },
-                'respuestas_completadas': 2,
-                'total_tarjetas': 10,
-                'xp_ganada': 20,
-                'monedas_ganadas': 10,
-                'clave_intento': 'abc',
-              },
-            );
-          }
-          if (o.path == '/intentos/int-otro/abandonar') {
-            abandonado = true;
-            return (
-              status: 200,
-              body: {'id': 'int-otro', 'estado': 'abandonado', 'mensaje': 'Abandonado'},
-            );
-          }
-          if (o.path == '/intentos/int-otro/comodines') {
-            return (
-              status: 200,
-              body: {
-                'comodin': 'lupa',
-                'efecto': {
-                  'palabras_trampa': ['sin aviso'],
+              );
+            }
+            if (o.path == '/intentos/int-otro/abandonar') {
+              abandonado = true;
+              return (
+                status: 200,
+                body: {'id': 'int-otro', 'estado': 'abandonado', 'mensaje': 'Abandonado'},
+              );
+            }
+            if (o.path == '/intentos/int-otro/comodines') {
+              return (
+                status: 200,
+                body: {
+                  'comodin': 'lupa',
+                  'efecto': {
+                    'palabras_trampa': ['sin aviso'],
+                  },
+                  'inventario': {'lupa': 1, 'abogado': 1, 'amparo': 0, 'congelar_racha': 0},
+                  'amparo_activo': false,
                 },
-                'inventario': {'lupa': 1, 'abogado': 1, 'amparo': 0, 'congelar_racha': 0},
-                'amparo_activo': false,
-              },
-            );
-          }
-          return (status: 404, body: null);
-        }),
-      );
-      addTearDown(cliente.cerrar);
+              );
+            }
+            return (status: 404, body: null);
+          }),
+        );
+        addTearDown(cliente.cerrar);
 
-      final repo = RepositorioTarjetasHttp(
-        api: ApiAbogator(cliente),
-        almacenPaquetes: AlmacenPaquetesEnMemoria(),
-        enLinea: () => true,
-      );
+        final repo = RepositorioTarjetasHttp(
+          api: ApiAbogator(cliente),
+          almacenPaquetes: AlmacenPaquetesEnMemoria(),
+          enLinea: () => true,
+        );
 
-      await expectLater(
-        () => repo.obtenerOPedirPaquete('2'),
-        throwsA(
-          isA<ExcepcionApi>()
-              .having((e) => e.codigo, 'codigo', CodigoErrorApi.intentoEnCurso)
-              .having((e) => e.intentoIdEnCurso, 'intentoIdEnCurso', 'int-otro'),
-        ),
-      );
+        await expectLater(
+          () => repo.obtenerOPedirPaquete('2'),
+          throwsA(
+            isA<ExcepcionApi>()
+                .having((e) => e.codigo, 'codigo', CodigoErrorApi.intentoEnCurso)
+                .having((e) => e.intentoIdEnCurso, 'intentoIdEnCurso', 'int-otro'),
+          ),
+        );
 
-      final comodin = await repo.usarComodin(
-        intentoId: 'int-otro',
-        comodin: Comodin.lupaAuditor,
-        tarjetaOrden: 1,
-      );
-      expect(comodin.palabrasTrampa, ['sin aviso']);
-      expect(comodin.inventario.lupa, 1);
+        final comodin = await repo.usarComodin(
+          intentoId: 'int-otro',
+          comodin: Comodin.lupaAuditor,
+          tarjetaOrden: 1,
+        );
+        expect(comodin.palabrasTrampa, ['sin aviso']);
+        expect(comodin.inventario.lupa, 1);
 
-      await repo.abandonarIntento('int-otro');
-      expect(abandonado, isTrue);
-    });
+        await repo.abandonarIntento('int-otro');
+        expect(abandonado, isTrue);
+      },
+    );
   });
 }

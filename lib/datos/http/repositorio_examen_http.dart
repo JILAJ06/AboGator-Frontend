@@ -45,14 +45,11 @@ class _EstadoIntentoExamenActivo {
 /// autoritativos del servidor (Sección 5.5 de `GUIA_INTEGRACION_FRONTEND.md`).
 class RepositorioExamenHttp implements RepositorioExamen {
   RepositorioExamenHttp({
-    required ApiAbogator api,
-    required RepositorioProgresoHttp progreso,
-    required bool Function() enLinea,
-    DateTime Function()? ahora,
-  }) : _api = api,
-       _progreso = progreso,
-       _enLinea = enLinea,
-       _ahora = ahora;
+    required this._api,
+    required this._progreso,
+    required this._enLinea,
+    this._ahora,
+  });
 
   final ApiAbogator _api;
   final RepositorioProgresoHttp _progreso;
@@ -207,8 +204,7 @@ class RepositorioExamenHttp implements RepositorioExamen {
     }
 
     final fundamentos = activo.fundamentosActuales;
-    final fundamentoId =
-        (fundamento != null && fundamento >= 0 && fundamento < fundamentos.length)
+    final fundamentoId = (fundamento != null && fundamento >= 0 && fundamento < fundamentos.length)
         ? fundamentos[fundamento].id
         : (fundamentos.isNotEmpty ? fundamentos.first.id : 1);
 
@@ -308,9 +304,7 @@ class RepositorioExamenHttp implements RepositorioExamen {
           _api.obtenerCertificados(),
           _api.obtenerModulos(),
         ).wait;
-        final moduloActual = modulosDto
-            .where((m) => '${m.id}' == activo.moduloId)
-            .firstOrNull;
+        final moduloActual = modulosDto.where((m) => '${m.id}' == activo.moduloId).firstOrNull;
         if (moduloActual != null) {
           final certDto = certificadosDto
               .where((c) => c.moduloNumero == moduloActual.numero)
@@ -318,9 +312,7 @@ class RepositorioExamenHttp implements RepositorioExamen {
           if (certDto != null) {
             certificado = MapeadoresApi.certificadoDesdeDto(certDto, aciertos: activo.aciertos);
           }
-          final sig = modulosDto
-              .where((m) => m.numero == moduloActual.numero + 1)
-              .firstOrNull;
+          final sig = modulosDto.where((m) => m.numero == moduloActual.numero + 1).firstOrNull;
           if (sig != null) {
             siguienteModulo = ModuloDesbloqueado(
               id: '${sig.id}',
@@ -372,13 +364,12 @@ class RepositorioExamenHttp implements RepositorioExamen {
     }
     return switch (e.codigo) {
       CodigoErrorApi.sinVidas => const ExcepcionExamen(MotivoExcepcionExamen.sinVidas),
-      CodigoErrorApi.sprintBloqueado ||
-      CodigoErrorApi.noEncontrado =>
-        const ExcepcionExamen(MotivoExcepcionExamen.examenNoDisponible),
+      CodigoErrorApi.sprintBloqueado || CodigoErrorApi.noEncontrado => const ExcepcionExamen(
+        MotivoExcepcionExamen.examenNoDisponible,
+      ),
       CodigoErrorApi.intentoCerrado ||
       CodigoErrorApi.intentoEnCurso ||
-      CodigoErrorApi.pausaAgotada =>
-        const ExcepcionExamen(MotivoExcepcionExamen.intentoCerrado),
+      CodigoErrorApi.pausaAgotada => const ExcepcionExamen(MotivoExcepcionExamen.intentoCerrado),
       _ => const ExcepcionExamen(MotivoExcepcionExamen.examenNoDisponible),
     };
   }

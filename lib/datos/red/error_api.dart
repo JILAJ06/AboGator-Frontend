@@ -44,10 +44,8 @@ class ErrorCampoApi {
   final String campo;
   final String error;
 
-  factory ErrorCampoApi.fromJson(Map<String, dynamic> json) => ErrorCampoApi(
-    campo: json['campo']?.toString() ?? '',
-    error: json['error']?.toString() ?? '',
-  );
+  factory ErrorCampoApi.fromJson(Map<String, dynamic> json) =>
+      ErrorCampoApi(campo: json['campo']?.toString() ?? '', error: json['error']?.toString() ?? '');
 }
 
 /// Excepción tipada para el sobre de error uniforme del backend:
@@ -148,6 +146,5 @@ class ExcepcionApi implements Exception {
   }
 
   @override
-  String toString() =>
-      'ExcepcionApi($estadoHttp, ${codigo.valor}, req=$requestId): $mensaje';
+  String toString() => 'ExcepcionApi($estadoHttp, ${codigo.valor}, req=$requestId): $mensaje';
 }

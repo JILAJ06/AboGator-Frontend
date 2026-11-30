@@ -1,7 +1,7 @@
 # AboGator — Guía Detallada de Integración Frontend ↔ Backend
 
 > **Propósito:** Esta guía entrega las especificaciones prácticas, contratos TypeScript, manejo de sesión, cifrado offline, máquinas de estado, matriz de errores y alertas de integración necesarias para conectar cualquier cliente frontend (Web: React/Next.js/Vite/Vue o Mobile: React Native/Flutter/Capacitor) con el backend de **AboGator** minimizando errores en producción.  
-> **Documento complementario:** [ESPECIFICACION_BACKEND_ENDPOINTS.md](./ESPECIFICACION_BACKEND_ENDPOINTS.md)
+> **Documento complementario:** [10-especificacion-backend-endpoints.md](./10-especificacion-backend-endpoints.md)
 
 ---
 

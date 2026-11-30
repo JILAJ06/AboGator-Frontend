@@ -30,11 +30,7 @@ class BaseLocal {
     final f = fabrica ?? databaseFactory;
     return f.openDatabase(
       ruta ?? p.join(await f.getDatabasesPath(), nombre),
-      options: OpenDatabaseOptions(
-        version: version,
-        onCreate: _crear,
-        onUpgrade: _actualizar,
-      ),
+      options: OpenDatabaseOptions(version: version, onCreate: _crear, onUpgrade: _actualizar),
     );
   }
 

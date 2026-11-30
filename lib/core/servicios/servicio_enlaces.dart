@@ -37,11 +37,7 @@ String? parsearEnlaceProfundo(Uri uri) {
 
 /// Escucha deep links entrantes (`app_links`) en frío y en caliente.
 class ServicioEnlaces {
-  ServicioEnlaces({
-    Future<Uri?> Function()? enlaceInicial,
-    Stream<Uri> Function()? flujoEnlaces,
-  }) : _enlaceInicial = enlaceInicial,
-       _flujoEnlaces = flujoEnlaces;
+  ServicioEnlaces({this._enlaceInicial, this._flujoEnlaces});
 
   final Future<Uri?> Function()? _enlaceInicial;
   final Stream<Uri> Function()? _flujoEnlaces;

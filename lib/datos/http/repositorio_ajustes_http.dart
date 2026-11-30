@@ -10,13 +10,7 @@ import 'mapeadores_api.dart';
 /// manteniendo respaldo local inmediato en SQLite para arrancar sin parpadeo
 /// y funcionar offline.
 class RepositorioAjustesHttp implements RepositorioAjustes {
-  RepositorioAjustesHttp({
-    required RepositorioAjustes local,
-    required ApiAbogator api,
-    required bool Function() tieneSesion,
-  }) : _local = local,
-       _api = api,
-       _tieneSesion = tieneSesion;
+  RepositorioAjustesHttp({required this._local, required this._api, required this._tieneSesion});
 
   final RepositorioAjustes _local;
   final ApiAbogator _api;
@@ -29,7 +23,8 @@ class RepositorioAjustesHttp implements RepositorioAjustes {
   Future<AjustesNotificaciones> cargarNotificaciones() => _local.cargarNotificaciones();
 
   /// Descarga `GET /v1/me/preferencias` tras iniciar sesión y actualiza SQLite.
-  Future<({Ajustes ajustes, AjustesNotificaciones notificaciones})> sincronizarDesdeServidor() async {
+  Future<({Ajustes ajustes, AjustesNotificaciones notificaciones})>
+  sincronizarDesdeServidor() async {
     final localAjustes = await _local.cargar();
     final localNotif = await _local.cargarNotificaciones();
     if (!_tieneSesion()) {
@@ -39,10 +34,7 @@ class RepositorioAjustesHttp implements RepositorioAjustes {
       final remotas = await _api.obtenerPreferencias();
       final ajustes = MapeadoresApi.ajustesDesdePreferencias(remotas, base: localAjustes);
       final notif = MapeadoresApi.notificacionesDesdePreferencias(remotas, base: localNotif);
-      await Future.wait([
-        _local.guardar(ajustes),
-        _local.guardarNotificaciones(notif),
-      ]);
+      await Future.wait([_local.guardar(ajustes), _local.guardarNotificaciones(notif)]);
       return (ajustes: ajustes, notificaciones: notif);
     } on Object {
       return (ajustes: localAjustes, notificaciones: localNotif);

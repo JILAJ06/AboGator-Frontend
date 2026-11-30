@@ -9,8 +9,7 @@ import 'servicio_conexion.dart';
 /// Detecta transiciones entre sin conexión y en línea para disparar
 /// automáticamente `POST /v1/sync/respuestas` al reconectar.
 class ConexionRed implements ServicioConexion {
-  ConexionRed({Connectivity? connectivity})
-    : _connectivity = connectivity ?? Connectivity() {
+  ConexionRed({Connectivity? connectivity}) : _connectivity = connectivity ?? Connectivity() {
     unawaited(_inicializar());
   }
 

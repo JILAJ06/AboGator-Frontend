@@ -4,8 +4,7 @@
 DateTime? _parseFecha(Object? valor) =>
     valor is String && valor.isNotEmpty ? DateTime.tryParse(valor)?.toUtc() : null;
 
-DateTime _parseFechaRequerida(Object? valor) =>
-    DateTime.parse(valor! as String).toUtc();
+DateTime _parseFechaRequerida(Object? valor) => DateTime.parse(valor! as String).toUtc();
 
 Map<String, dynamic> _comoMapa(Object? valor) =>
     valor is Map<String, dynamic> ? valor : const <String, dynamic>{};
@@ -58,10 +57,7 @@ class ConsentimientoInputDto {
   final String documento;
   final String version;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'documento': documento,
-    'version': version,
-  };
+  Map<String, dynamic> toJson() => <String, dynamic>{'documento': documento, 'version': version};
 }
 
 class TokensDto {
@@ -374,7 +370,9 @@ class MovimientosPaginadosDto {
   final int porPagina;
 
   factory MovimientosPaginadosDto.fromJson(Map<String, dynamic> json) => MovimientosPaginadosDto(
-    items: [for (final item in _comoListaMapas(json['items'])) MovimientoEconomiaDto.fromJson(item)],
+    items: [
+      for (final item in _comoListaMapas(json['items'])) MovimientoEconomiaDto.fromJson(item),
+    ],
     total: (json['total'] as num).toInt(),
     pagina: (json['pagina'] as num).toInt(),
     porPagina: (json['por_pagina'] as num).toInt(),
@@ -699,10 +697,8 @@ class OpcionMicroPreguntaDto {
   final int id;
   final String texto;
 
-  factory OpcionMicroPreguntaDto.fromJson(Map<String, dynamic> json) => OpcionMicroPreguntaDto(
-    id: (json['id'] as num).toInt(),
-    texto: json['texto'] as String,
-  );
+  factory OpcionMicroPreguntaDto.fromJson(Map<String, dynamic> json) =>
+      OpcionMicroPreguntaDto(id: (json['id'] as num).toInt(), texto: json['texto'] as String);
 
   Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'texto': texto};
 }
@@ -817,9 +813,7 @@ class PaqueteSprintDto {
     claveIntento: json['clave_intento'] as String,
     vidas: (json['vidas'] as num).toInt(),
     indicadores: IndicadoresApiDto.fromJson(_comoMapa(json['indicadores'])),
-    tarjetas: [
-      for (final t in _comoListaMapas(json['tarjetas'])) PaqueteTarjetaDto.fromJson(t),
-    ],
+    tarjetas: [for (final t in _comoListaMapas(json['tarjetas'])) PaqueteTarjetaDto.fromJson(t)],
   );
 }
 
@@ -915,11 +909,7 @@ class EnviarRespuestaInputDto {
 }
 
 class RecompensaRespuestaDto {
-  const RecompensaRespuestaDto({
-    required this.xp,
-    required this.monedas,
-    required this.bonos,
-  });
+  const RecompensaRespuestaDto({required this.xp, required this.monedas, required this.bonos});
 
   final int xp;
   final int monedas;
@@ -965,10 +955,8 @@ class FundamentoExamenDto {
   final int id;
   final String texto;
 
-  factory FundamentoExamenDto.fromJson(Map<String, dynamic> json) => FundamentoExamenDto(
-    id: (json['id'] as num).toInt(),
-    texto: json['texto'] as String,
-  );
+  factory FundamentoExamenDto.fromJson(Map<String, dynamic> json) =>
+      FundamentoExamenDto(id: (json['id'] as num).toInt(), texto: json['texto'] as String);
 }
 
 class ContraargumentoInfoDto {
@@ -1147,11 +1135,7 @@ class EstadoIntentoDto {
 }
 
 class AbandonarIntentoDto {
-  const AbandonarIntentoDto({
-    required this.id,
-    required this.estado,
-    required this.mensaje,
-  });
+  const AbandonarIntentoDto({required this.id, required this.estado, required this.mensaje});
 
   final String id;
   final String estado;
@@ -1177,9 +1161,8 @@ class UsarComodinDto {
   final InventarioApiDto inventario;
   final bool amparoActivo;
 
-  List<String> get palabrasTrampa => _comoListaStrings(
-    efecto['palabras_trampa'] ?? efecto['array_palabras_trampa'],
-  );
+  List<String> get palabrasTrampa =>
+      _comoListaStrings(efecto['palabras_trampa'] ?? efecto['array_palabras_trampa']);
 
   String? get notaAbogado => efecto['nota_abogado'] as String?;
 
@@ -1327,12 +1310,7 @@ class ElementoSyncInputDto {
 }
 
 class ResultadoSyncItemDto {
-  const ResultadoSyncItemDto({
-    required this.id,
-    required this.estado,
-    this.resultado,
-    this.motivo,
-  });
+  const ResultadoSyncItemDto({required this.id, required this.estado, this.resultado, this.motivo});
 
   final String id;
   final String estado;
@@ -1419,9 +1397,7 @@ class SyncRespuestasDto {
       for (final r in _comoListaMapas(json['resultados'])) ResultadoSyncItemDto.fromJson(r),
     ],
     jugador: JugadorSyncDto.fromJson(_comoMapa(json['jugador'])),
-    intentos: [
-      for (final i in _comoListaMapas(json['intentos'])) IntentoSyncDto.fromJson(i),
-    ],
+    intentos: [for (final i in _comoListaMapas(json['intentos'])) IntentoSyncDto.fromJson(i)],
   );
 }
 
@@ -1499,12 +1475,8 @@ class BuzonApelacionesDto {
   final List<ApelacionResumenDto> proximas;
 
   factory BuzonApelacionesDto.fromJson(Map<String, dynamic> json) => BuzonApelacionesDto(
-    vencidas: [
-      for (final a in _comoListaMapas(json['vencidas'])) ApelacionResumenDto.fromJson(a),
-    ],
-    proximas: [
-      for (final a in _comoListaMapas(json['proximas'])) ApelacionResumenDto.fromJson(a),
-    ],
+    vencidas: [for (final a in _comoListaMapas(json['vencidas'])) ApelacionResumenDto.fromJson(a)],
+    proximas: [for (final a in _comoListaMapas(json['proximas'])) ApelacionResumenDto.fromJson(a)],
   );
 }
 

@@ -50,8 +50,7 @@ class RepositorioTiendaHttp implements RepositorioTienda {
   }
 
   @override
-  Future<ResultadoCompra> comprarArticulo(String articuloId) =>
-      comprarCantidad(articuloId, cantidad: 1);
+  Future<ResultadoCompra> comprarArticulo(String articuloId) => comprarCantidad(articuloId);
 
   /// Compra `1..10` unidades de un artículo (`POST /v1/tienda/compras`).
   Future<ResultadoCompra> comprarCantidad(String articuloId, {int cantidad = 1}) async {

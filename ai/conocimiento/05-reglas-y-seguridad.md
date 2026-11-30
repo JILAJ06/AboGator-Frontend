@@ -24,7 +24,7 @@
 
 ## Seguridad y privacidad
 - Nunca poner secretos, llaves ni contraseñas en el repo. Configuración sensible por variables de entorno o archivos ignorados por git.
-- Tokens de sesión (JWT y refresh) irán en almacenamiento seguro del sistema, nunca en preferencias simples. Mientras no haya backend, solo se simulan.
+- Tokens de sesión (JWT y refresh) van en almacenamiento seguro del sistema (`AlmacenTokensSeguro`, con `flutter_secure_storage`: Keychain en iOS y Keystore en Android), nunca en preferencias simples. En web y en `flutter test` se guardan solo en memoria (`AlmacenTokensEnMemoria`).
 - No registrar (log) contraseñas, tokens ni datos personales.
 - Registro: **dos consentimientos separados** (Aviso de Privacidad y Términos de uso), cada uno con su casilla, sin pre-marcar. El estado de cada uno viaja por separado al backend.
 - El tiempo de regeneración de vidas y el temporizador de los exámenes los manda el servidor; la app solo los muestra (no confiar en el reloj del dispositivo para decidir).
