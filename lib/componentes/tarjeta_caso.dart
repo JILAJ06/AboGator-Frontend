@@ -26,8 +26,9 @@ import 'pildora.dart';
 ///   globo, el botón "Toca la tarjeta para inspeccionar" ([alInspeccionar]);
 /// - justificación (17): chip "Dilema ×2" y el aviso de monedas dobles.
 ///
-/// Si el texto del globo no cabe, se desplaza dentro de la tarjeta.
-class TarjetaCaso extends StatelessWidget {
+/// Si el texto del globo no cabe, se desplaza dentro de la tarjeta con una
+/// barra de desplazamiento visible.
+class TarjetaCaso extends StatefulWidget {
   const TarjetaCaso({
     required this.etiquetaCaso,
     required this.colorModulo,
@@ -107,118 +108,170 @@ class TarjetaCaso extends StatelessWidget {
   final bool soloBotones;
 
   @override
+  State<TarjetaCaso> createState() => _TarjetaCasoState();
+}
+
+/// Comparte un [ScrollController] entre [MazoSwipe] y [TarjetaCaso] para que
+/// los gestos verticales desplacen el contenido largo de la tarjeta sin chocar
+/// con el `PrimaryScrollController` del `Scaffold`.
+class ControladorScrollTarjeta extends InheritedWidget {
+  const ControladorScrollTarjeta({required this.controlador, required super.child, super.key});
+
+  final ScrollController controlador;
+
+  static ScrollController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ControladorScrollTarjeta>()?.controlador;
+
+  @override
+  bool updateShouldNotify(ControladorScrollTarjeta oldWidget) =>
+      controlador != oldWidget.controlador;
+}
+
+class _TarjetaCasoState extends State<TarjetaCaso> {
+  ScrollController? _controladorPropio;
+
+  ScrollController _controlador(BuildContext context) {
+    final compartido = ControladorScrollTarjeta.maybeOf(context);
+    if (compartido != null) return compartido;
+    return _controladorPropio ??= ScrollController();
+  }
+
+  @override
+  void dispose() {
+    _controladorPropio?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final estilos = context.estilos;
+    final controlador = _controlador(context);
 
     return Semantics(
-      label: palabrasTrampa.isEmpty
-          ? Textos.casoSemantica(personaje, rol, texto)
-          : '${Textos.casoSemantica(personaje, rol, texto)} '
-                '(${Textos.palabrasTrampaSemantica(palabrasTrampa)})',
+      label: widget.palabrasTrampa.isEmpty
+          ? Textos.casoSemantica(widget.personaje, widget.rol, widget.texto)
+          : '${Textos.casoSemantica(widget.personaje, widget.rol, widget.texto)} '
+                '(${Textos.palabrasTrampaSemantica(widget.palabrasTrampa)})',
       excludeSemantics: true,
       child: Container(
         key: const ValueKey('tarjeta-caso'),
         padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
         decoration: BoxDecoration(
           color: tokens.fondoSuperficie,
-          borderRadius: BorderRadius.circular(radio),
+          borderRadius: BorderRadius.circular(TarjetaCaso.radio),
           border: Border.all(color: tokens.bordeDefault),
           boxShadow: EfectosApp.sombraTarjetaCaso,
         ),
         // Si todo cabe, el globo ocupa el espacio libre y la pista queda al
-        // pie; si no (texto grande o tarjeta baja), el contenido se desplaza
-        // dentro de la tarjeta.
-        child: CustomScrollView(
-          key: const ValueKey('contenido-caso'),
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Etiqueta a la izquierda y chip del tipo a la derecha, como en
-                  // Figma (space-between, sin hueco fijo). Si no caben en una
-                  // línea (texto grande), el chip baja.
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      runSpacing: 8,
+        // pie; si no (texto largo, evidencia o tarjeta baja), el contenido se
+        // desplaza dentro de la tarjeta con barra de scroll visible.
+        child: RawScrollbar(
+          controller: controlador,
+          thumbVisibility: true,
+          interactive: false,
+          thickness: 4,
+          radius: const Radius.circular(4),
+          thumbColor: tokens.bordeControl,
+          child: CustomScrollView(
+            key: const ValueKey('contenido-caso'),
+            controller: controlador,
+            primary: false,
+            physics: const ClampingScrollPhysics(),
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Etiqueta a la izquierda y chip del tipo a la derecha, como en
+                    // Figma (space-between, sin hueco fijo). Si no caben en una
+                    // línea (texto grande), el chip baja.
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 8,
+                        children: [
+                          Pildora(
+                            clave: const ValueKey('etiqueta-caso'),
+                            fondo: widget.colorModulo.withValues(
+                              alpha: EfectosApp.opacidadEtiquetaCaso,
+                            ),
+                            relleno: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            child: Text(
+                              widget.etiquetaCaso,
+                              style: estilos.leyenda.copyWith(color: tokens.textoAcento),
+                            ),
+                          ),
+                          if (widget.tipo != TipoTarjeta.normal) ChipTipoTarjeta(tipo: widget.tipo),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
                       children: [
-                        Pildora(
-                          clave: const ValueKey('etiqueta-caso'),
-                          fondo: colorModulo.withValues(alpha: EfectosApp.opacidadEtiquetaCaso),
-                          relleno: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          child: Text(
-                            etiquetaCaso,
-                            style: estilos.leyenda.copyWith(color: tokens.textoAcento),
+                        AvatarApp(iniciales: widget.iniciales, tamano: 48),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.personaje,
+                                style: estilos.cuerpoEnfasis.copyWith(color: tokens.textoPrimario),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.rol,
+                                style: estilos.leyenda.copyWith(color: tokens.textoSecundario),
+                              ),
+                            ],
                           ),
                         ),
-                        if (tipo != TipoTarjeta.normal) ChipTipoTarjeta(tipo: tipo),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      AvatarApp(iniciales: iniciales, tamano: 48),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              personaje,
-                              style: estilos.cuerpoEnfasis.copyWith(color: tokens.textoPrimario),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              rol,
-                              style: estilos.leyenda.copyWith(color: tokens.textoSecundario),
-                            ),
-                          ],
+                    const SizedBox(height: 18),
+                    Container(
+                      key: const ValueKey('globo-caso'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: tokens.fondoSuperficieAlt,
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(6),
+                          topRight: Radius.circular(20),
+                          bottomLeft: Radius.circular(20),
+                          bottomRight: Radius.circular(20),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    key: const ValueKey('globo-caso'),
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: tokens.fondoSuperficieAlt,
-                      borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(6),
-                        topRight: Radius.circular(20),
-                        bottomLeft: Radius.circular(20),
-                        bottomRight: Radius.circular(20),
+                      child: TextoConTrampas(
+                        texto: widget.texto,
+                        trampas: widget.palabrasTrampa,
+                        estilo: estilos.h3.copyWith(color: tokens.textoPrimario, height: 25 / 17),
                       ),
                     ),
-                    child: TextoConTrampas(
-                      texto: texto,
-                      trampas: palabrasTrampa,
-                      estilo: estilos.h3.copyWith(color: tokens.textoPrimario, height: 25 / 17),
-                    ),
-                  ),
-                  if (tipo == TipoTarjeta.evidencia) ...[
+                    if (widget.tipo == TipoTarjeta.evidencia) ...[
+                      const SizedBox(height: 18),
+                      BotonEvidencia(
+                        alPresionar: widget.alInspeccionar,
+                        nodoFoco: widget.nodoFocoEvidencia,
+                      ),
+                    ],
+                    if (widget.tipo == TipoTarjeta.justificacion) ...[
+                      const SizedBox(height: 18),
+                      const AvisoDilema(),
+                    ],
+                    if (widget.aviso case final aviso?) ...[const SizedBox(height: 18), aviso],
+                    const Spacer(),
                     const SizedBox(height: 18),
-                    BotonEvidencia(alPresionar: alInspeccionar, nodoFoco: nodoFocoEvidencia),
+                    _PistaGesto(soloBotones: widget.soloBotones),
                   ],
-                  if (tipo == TipoTarjeta.justificacion) ...[
-                    const SizedBox(height: 18),
-                    const AvisoDilema(),
-                  ],
-                  if (aviso case final aviso?) ...[const SizedBox(height: 18), aviso],
-                  const Spacer(),
-                  const SizedBox(height: 18),
-                  _PistaGesto(soloBotones: soloBotones),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

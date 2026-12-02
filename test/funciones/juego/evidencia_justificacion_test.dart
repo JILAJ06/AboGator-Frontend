@@ -340,6 +340,19 @@ void main() {
     ]) {
       testWidgets('${v.name} con swipe también pide la justificación', (tester) async {
         await abrirJuego(tester, tarjetas: mazo([dilema, normal]));
+        if (v == Veredicto.condicional) {
+          final scroll = find.descendant(
+            of: find.byKey(const ValueKey('contenido-caso')),
+            matching: find.byType(Scrollable),
+          );
+          if (scroll.evaluate().isNotEmpty) {
+            final pos = tester.state<ScrollableState>(scroll.first).position;
+            if (pos.maxScrollExtent > 0) {
+              pos.jumpTo(pos.maxScrollExtent);
+              await tester.pump();
+            }
+          }
+        }
         await tester.drag(tarjeta, arrastre);
         await tester.pumpAndSettle();
         expect(tester.widget<PanelJustificacion>(find.byType(PanelJustificacion)).veredicto, v);

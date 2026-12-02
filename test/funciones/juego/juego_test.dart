@@ -49,6 +49,19 @@ Offset desplazamientoTarjeta(WidgetTester tester) {
   return Offset(t.transform.getTranslation().x, t.transform.getTranslation().y);
 }
 
+Future<void> irAlFondoTarjeta(WidgetTester tester) async {
+  final finder = find.descendant(
+    of: find.byKey(const ValueKey('contenido-caso')),
+    matching: find.byType(Scrollable),
+  );
+  if (finder.evaluate().isEmpty) return;
+  final pos = tester.state<ScrollableState>(finder.first).position;
+  if (pos.maxScrollExtent > 0) {
+    pos.jumpTo(pos.maxScrollExtent);
+    await tester.pump();
+  }
+}
+
 Future<void> arrastrar(WidgetTester tester, Offset hasta) async {
   final gesto = await tester.startGesture(tester.getCenter(tarjeta));
   // Movimientos lentos (sin lanzamiento).
@@ -121,6 +134,7 @@ void main() {
         tester,
       ) async {
         await abrirJuego(tester);
+        if (veredicto == Veredicto.condicional) await irAlFondoTarjeta(tester);
         await arrastrar(tester, hasta);
         // La tarjeta avanza al cerrar el panel de veredicto.
         expect(textoActual(tester), tarjetasMock[0].texto);
@@ -135,6 +149,7 @@ void main() {
 
       testWidgets('arrastrar a la $nombre sin llegar al umbral regresa', (tester) async {
         await abrirJuego(tester);
+        if (veredicto == Veredicto.condicional) await irAlFondoTarjeta(tester);
         await arrastrar(tester, hasta * 0.25);
         expect(estadoJuego(tester).respuestas, isEmpty);
         expect(textoActual(tester), tarjetasMock[0].texto);
@@ -178,6 +193,7 @@ void main() {
 
     testWidgets('en vertical la tarjeta no se inclina y solo se mueve en y', (tester) async {
       await abrirJuego(tester);
+      await irAlFondoTarjeta(tester);
       final gesto = await tester.startGesture(tester.getCenter(tarjeta));
       await gesto.moveBy(const Offset(5, -30));
       await tester.pump();
@@ -187,6 +203,50 @@ void main() {
       expect(opacidadSello(tester, Veredicto.condicional), closeTo(50 / 80, 0.001));
       await gesto.up();
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('con contenido largo, arrastrar en vertical desplaza la tarjeta sin calificar', (
+      tester,
+    ) async {
+      const larga = Tarjeta(
+        id: 'tar-larga',
+        tipo: TipoTarjeta.normal,
+        etiquetaCaso: 'CASO 1 · TEXTO LARGO',
+        personaje: 'Product Owner',
+        rol: 'Producto',
+        texto:
+            'Este es un caso jurídico muy extenso que requiere desplazarse hacia abajo dentro '
+            'de la tarjeta para leer todos los detalles importantes antes de tomar una decisión '
+            'sobre si la práctica es legal, ilegal, condicional o debe escalarse al área jurídica.',
+        tema: 'Datos personales',
+        respuestaCorrecta: Veredicto.ilegal,
+        explicacion: 'Explicación de prueba.',
+      );
+      await abrirJuego(
+        tester,
+        tarjetas: {
+          sprintMock: [larga, tarjetasMock[1]],
+        },
+      );
+      final scroll = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('contenido-caso')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(scroll.position.maxScrollExtent, greaterThan(0));
+      expect(scroll.position.pixels, 0);
+
+      await arrastrar(tester, const Offset(0, -140));
+      expect(scroll.position.pixels, greaterThan(0));
+      expect(estadoJuego(tester).respuestas, isEmpty);
+
+      // Al llegar al final del scroll, el siguiente swipe hacia arriba sí califica.
+      await irAlFondoTarjeta(tester);
+      await arrastrar(tester, const Offset(0, -140));
+      expect(estadoJuego(tester).respuestas.single.veredicto, Veredicto.condicional);
     });
 
     testWidgets('un lanzamiento rápido confirma aunque el arrastre sea corto', (tester) async {
@@ -504,6 +564,7 @@ void main() {
       // El gesto es de la tarjeta aunque la pantalla se pueda desplazar.
       await tester.ensureVisible(tarjeta);
       await tester.pumpAndSettle();
+      await irAlFondoTarjeta(tester);
       final antesDelGesto = posicion.pixels;
       await arrastrar(tester, const Offset(0, -150));
       expect(estadoJuego(tester).respuestas.single.veredicto, Veredicto.condicional);

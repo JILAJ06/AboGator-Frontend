@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../componentes/anillo_foco.dart';
 import '../../componentes/pila_tarjetas.dart';
 import '../../componentes/sello_veredicto.dart';
+import '../../componentes/tarjeta_caso.dart';
 import '../../componentes/tinte_veredicto.dart';
 import '../../core/textos/textos.dart';
 import '../../datos/modelos/tarjeta.dart';
@@ -136,10 +137,18 @@ class MazoSwipeState extends State<MazoSwipe> with TickerProviderStateMixin {
     duration: MazoSwipe.duracionVuelo,
   );
 
+  /// Controlador de desplazamiento compartido con el contenido de la tarjeta.
+  /// Permite desplazar verticalmente el texto cuando no cabe en el alto de la
+  /// tarjeta sin que el gesto dispare un veredicto por accidente.
+  late final ScrollController _scrollTarjeta = ScrollController();
+
   EjeSwipe? _eje;
   Offset _arrastreBruto = Offset.zero;
   Offset _desplazamiento = Offset.zero;
   double _angulo = 0;
+
+  /// El gesto actual está desplazando el contenido interno de la tarjeta.
+  bool _desplazandoContenido = false;
 
   /// Veredicto de una previsualización con teclado.
   Veredicto? _previa;
@@ -213,6 +222,7 @@ class MazoSwipeState extends State<MazoSwipe> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _scrollTarjeta.dispose();
     _movimiento.dispose();
     _entrada.dispose();
     _salida.dispose();
@@ -225,15 +235,37 @@ class MazoSwipeState extends State<MazoSwipe> with TickerProviderStateMixin {
     _arrastreBruto = Offset.zero;
     _desplazamiento = Offset.zero;
     _angulo = 0;
+    _desplazandoContenido = false;
     _previa = null;
     _volando = false;
     _fuera = false;
     _retenida = false;
     _veredictoRetenido = null;
-    // Se llama mientras se reconstruye: el tinte se avisa al terminar el cuadro.
+    // Se llama mientras se reconstruye: el tinte y el scroll se reinician al
+    // terminar el cuadro.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _publicar();
+      if (!mounted) return;
+      if (_scrollTarjeta.hasClients && _scrollTarjeta.positions.length == 1) {
+        _scrollTarjeta.jumpTo(0);
+      }
+      _publicar();
     });
+  }
+
+  bool _puedeDesplazarContenido(double dy) {
+    if (!_scrollTarjeta.hasClients || _scrollTarjeta.positions.length != 1) return false;
+    final posicion = _scrollTarjeta.position;
+    if (posicion.maxScrollExtent <= 0.5) return false;
+    if (dy < 0) return posicion.pixels < posicion.maxScrollExtent - 0.5;
+    if (dy > 0) return posicion.pixels > 0.5;
+    return false;
+  }
+
+  void _desplazarContenido(double deltaDy) {
+    if (!_scrollTarjeta.hasClients || _scrollTarjeta.positions.length != 1) return;
+    final posicion = _scrollTarjeta.position;
+    final destino = (posicion.pixels - deltaDy).clamp(0.0, posicion.maxScrollExtent);
+    _scrollTarjeta.jumpTo(destino);
   }
 
   double get _progreso => LogicaSwipe.progreso(_eje, _desplazamiento, _zona.width);
@@ -259,19 +291,37 @@ class MazoSwipeState extends State<MazoSwipe> with TickerProviderStateMixin {
     if (_volando) return;
     _movimiento.stop();
     _previa = null;
+    _desplazandoContenido = false;
     _arrastreBruto = Offset.zero;
     _colocar(null, Offset.zero);
   }
 
   void _alMover(DragUpdateDetails detalles) {
     if (_volando) return;
+    if (_desplazandoContenido) {
+      _desplazarContenido(detalles.delta.dy);
+      return;
+    }
     _arrastreBruto += detalles.delta;
-    final eje = _eje ?? LogicaSwipe.decidirEje(_arrastreBruto);
-    _colocar(eje, LogicaSwipe.sobreEje(eje, _arrastreBruto));
+    if (_eje == null) {
+      final eje = LogicaSwipe.decidirEje(_arrastreBruto);
+      if (eje == EjeSwipe.vertical && _puedeDesplazarContenido(_arrastreBruto.dy)) {
+        _desplazandoContenido = true;
+        _desplazarContenido(_arrastreBruto.dy);
+        return;
+      }
+      _colocar(eje, LogicaSwipe.sobreEje(eje, _arrastreBruto));
+      return;
+    }
+    _colocar(_eje, LogicaSwipe.sobreEje(_eje, _arrastreBruto));
   }
 
   void _alSoltar(DragEndDetails detalles) {
     if (_volando) return;
+    if (_desplazandoContenido) {
+      _desplazandoContenido = false;
+      return;
+    }
     final veredicto = LogicaSwipe.alSoltar(
       eje: _eje,
       desplazamiento: _desplazamiento,
@@ -430,7 +480,10 @@ class MazoSwipeState extends State<MazoSwipe> with TickerProviderStateMixin {
             },
             // Parada de Tab de la tarjeta (orden 26b; T-13): sin atajos propios,
             // así las flechas, Enter y Esc siguen llegando a la pantalla.
-            child: _FocoTarjeta(child: widget.tarjeta),
+            child: ControladorScrollTarjeta(
+              controlador: _scrollTarjeta,
+              child: _FocoTarjeta(child: widget.tarjeta),
+            ),
           ),
         );
 
