@@ -1,0 +1,71 @@
+name: abogator
+description: "Frontend de AboGator: tarjetas deslizables para aprender Derecho Informático."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  app_links: ^6.3.2
+  connectivity_plus: ^6.1.0
+  cryptography: ^2.7.0
+  dio: ^5.7.0
+  firebase_core: ^3.8.0
+  firebase_messaging: ^15.1.5
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.0.4
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^9.2.2
+  flutter_timezone: ^5.1.1
+  go_router: ^18.1.4
+  intl: ^0.20.3
+  lucide_icons_flutter: ^4.0.3
+  material_ui: ^1.1.0
+  path: ^1.9.1
+  sqflite: ^2.4.6
+  uuid: ^4.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.7
+
+flutter:
+  uses-material-design: true
+
+  # Flutter no entra en subcarpetas: cada carpeta de imágenes se declara aparte.
+  assets:
+    - assets/imagenes/logos/base/
+    - assets/imagenes/logos/isotipo/
+    - assets/imagenes/logos/vertical/
+    - assets/imagenes/logos/horizontal/
+    - assets/imagenes/logos/extendido/
+    - assets/imagenes/sarko/
+    - assets/imagenes/icono_app/
+
+  fonts:
+    - family: Fredoka
+      fonts:
+        - asset: assets/fuentes/Fredoka-SemiBold.ttf
+          weight: 600
+        - asset: assets/fuentes/Fredoka-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fuentes/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fuentes/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fuentes/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fuentes/Inter-Bold.ttf
+          weight: 700
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fuentes/JetBrainsMono-Regular.ttf
+          weight: 400
